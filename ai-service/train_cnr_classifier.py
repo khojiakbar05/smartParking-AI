@@ -1,6 +1,7 @@
 """Train MobileNetV3-Small on the CNR-EXT parking dataset."""
 
 import argparse
+from html import parser
 import random
 from collections import Counter
 from pathlib import Path
@@ -163,6 +164,18 @@ def main():
     parser.add_argument("--patience", type=int, default=5)
     parser.add_argument("--pretrained", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
+    
+    parser.add_argument(
+    "--train-labels",
+    type=str,
+    default="train.txt",
+    )
+
+    parser.add_argument(
+    "--val-labels",
+    type=str,
+    default="val.txt",
+    )
 
     args = parser.parse_args()
 
