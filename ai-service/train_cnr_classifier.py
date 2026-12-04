@@ -164,17 +164,16 @@ def main():
     parser.add_argument("--patience", type=int, default=5)
     parser.add_argument("--pretrained", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
-    
-    parser.add_argument(
-    "--train-labels",
-    type=str,
-    default="train.txt",
-    )
 
     parser.add_argument(
-    "--val-labels",
-    type=str,
-    default="val.txt",
+        "--train-labels",
+        type=str,
+        default="train.txt",
+    )
+    parser.add_argument(
+        "--val-labels",
+        type=str,
+        default="val.txt",
     )
 
     args = parser.parse_args()
@@ -200,16 +199,55 @@ def main():
 
     label_dir = args.dataset / "LABELS"
     patches_dir = args.dataset / "PATCHES"
+    train_labels_path = label_dir / args.train_labels
+    val_labels_path = label_dir / args.val_labels
+    test_labels_path = label_dir / "test.txt"
+
+    for split_name, label_path in (
+        ("training", train_labels_path),
+        ("validation", val_labels_path),
+        ("test", test_labels_path),
+    ):
+        if not label_path.is_file():
+            parser.error(
+                f"The {split_name} label file does not exist: {label_path}"
+            )
+
+    custom_splits = (
+        args.train_labels != "train.txt" or args.val_labels != "val.txt"
+    )
+    original_checkpoint = (
+        Path(__file__).parent / "models" / "cnr_slot_classifier.pt"
+    )
+    if custom_splits and args.output.resolve() == original_checkpoint.resolve():
+        parser.error(
+            "Custom train/validation splits require a separate --output path; "
+            f"refusing to overwrite {original_checkpoint}"
+        )
 
     train_dataset = CNRParkingDataset(
-        label_dir / "train.txt", patches_dir, args.image_size
+        train_labels_path, patches_dir, args.image_size
     )
     val_dataset = CNRParkingDataset(
-        label_dir / "val.txt", patches_dir, args.image_size
+        val_labels_path, patches_dir, args.image_size
     )
     test_dataset = CNRParkingDataset(
-        label_dir / "test.txt", patches_dir, args.image_size
+        test_labels_path, patches_dir, args.image_size
     )
+
+    def print_class_distribution(name, dataset):
+        counts = Counter(label for _, label in dataset.entries)
+        print(f"\n{name} samples: {len(dataset)}")
+        print(f"  VACANT: {counts.get(0, 0)}")
+        print(f"  OCCUPIED: {counts.get(1, 0)}")
+
+    print("\n===== DATASET CONFIGURATION =====")
+    print("Train labels:", train_labels_path.name)
+    print("Validation labels:", val_labels_path.name)
+    print("Test labels:", test_labels_path.name)
+    print_class_distribution("Train", train_dataset)
+    print_class_distribution("Validation", val_dataset)
+    print_class_distribution("Test", test_dataset)
 
     train_loader = DataLoader(
         train_dataset,
