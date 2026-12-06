@@ -8,3 +8,5 @@ node_modules/
 dist/
 build/
 smartParking-AI-backup.bundle
+cnr_slot_classifier_v2.pt
+cnr_slot_classifier.pt
