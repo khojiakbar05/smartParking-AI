@@ -1,0 +1,60 @@
+.health-waiting {
+  padding: 5px 8px;
+  border: 1px solid #59452a;
+  border-radius: 5px;
+  background: #33291d;
+  color: #e8b56f;
+  font-size: 9px;
+}
+
+.health-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.health-item:last-child {
+  border-bottom: 0;
+}
+
+.health-item-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #273750;
+  border-radius: 8px;
+  background: #172438;
+  color: #8ca8d2;
+}
+
+.health-item-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.health-item-copy strong {
+  color: #dce5f3;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.health-item-copy span {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.health-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.health-indicator.pending {
+  background: #e3a74e;
+}
