@@ -1,0 +1,9 @@
+.analytics-empty-state {
+  min-height: 264px;
+}
+
+.empty-chart {
+  border-color: #3b326c;
+  background: #282247;
+  color: #aa91ff;
+}
