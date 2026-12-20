@@ -1,0 +1,84 @@
+.stat-card {
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--bg-card);
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: #354968;
+}
+
+.stat-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 19px;
+}
+
+.stat-icon {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.stat-icon.blue {
+  background: #1a3458;
+  color: #69a5ff;
+}
+
+.stat-icon.green {
+  background: #153b34;
+  color: #46d6a4;
+}
+
+.stat-icon.orange {
+  background: #453321;
+  color: #f2ae62;
+}
+
+.stat-icon.purple {
+  background: #30294f;
+  color: #aa91ff;
+}
+
+.card-more-button {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #71819b;
+  cursor: pointer;
+}
+
+.card-more-button:hover {
+  background: #1b2940;
+  color: white;
+}
+
+.stat-value {
+  margin-bottom: 7px;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+
+.stat-title {
+  margin-bottom: 6px;
+  color: #dce5f3;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stat-detail {
+  color: var(--text-muted);
+  font-size: 10px;
+}
