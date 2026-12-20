@@ -1,0 +1,183 @@
+import threading
+
+from api.service import ParkingPipelineService
+
+
+def test_pipeline_starts_and_stops_cleanly():
+    started = threading.Event()
+
+    def runner(stop_event, on_state, **kwargs):
+        on_state("running")
+        started.set()
+        stop_event.wait(2)
+        return 0
+
+    service = ParkingPipelineService(runner=runner)
+
+    service.start()
+    assert started.wait(2)
+
+    assert service.status()["pipeline_status"] == "running"
+
+    service.stop(timeout=3)
+
+    assert service.status()["pipeline_status"] == "stopped"
+    assert service.status()["camera_status"] == "disconnected"
+
+
+def test_unexpected_pipeline_exit_sets_error():
+    def runner(**kwargs):
+        return 0
+
+    service = ParkingPipelineService(runner=runner)
+    service.start()
+    service._thread.join(timeout=2)
+
+    status = service.status()
+
+    assert status["pipeline_status"] == "error"
+    assert "stopped unexpectedly" in status["error"]
+
+
+def test_pipeline_exception_sets_error():
+    def runner(**kwargs):
+        raise RuntimeError("Camera initialization failed")
+
+    service = ParkingPipelineService(runner=runner)
+    service.start()
+    service._thread.join(timeout=2)
+
+    status = service.status()
+
+    assert status["pipeline_status"] == "error"
+    assert "Camera initialization failed" in status["error"]
+
+
+def test_stop_timeout_preserves_error_state():
+    started = threading.Event()
+    release = threading.Event()
+
+    def runner(**kwargs):
+        started.set()
+        release.wait(2)
+        return 0
+
+    service = ParkingPipelineService(runner=runner)
+    service.start()
+
+    assert started.wait(2)
+
+    service.stop(timeout=0.01)
+
+    assert service.status()["pipeline_status"] == "error"
+    assert "timed out" in service.status()["error"]
+
+    release.set()
+    service._thread.join(timeout=2)
+
+    assert not service._thread.is_alive()
+    assert service.status()["pipeline_status"] == "error"
+
+
+def test_subscribers_receive_latest_snapshot_without_blocking():
+    service = ParkingPipelineService()
+
+    subscriber_a, _, _, _ = service.subscribe()
+    subscriber_b, _, _, _ = service.subscribe()
+
+    first = {
+        "timestamp": "2026-12-20T10:00:00Z",
+        "summary": {
+            "VACANT": 1,
+            "OCCUPIED": 0,
+            "UNKNOWN": 0,
+        },
+        "slots": [
+            {
+                "slot_id": "P01",
+                "status": "VACANT",
+                "confidence": 0.95,
+            }
+        ],
+        "status_source": "classifier",
+    }
+
+    service.publish(first)
+
+    event_a = subscriber_a.get_nowait()
+    event_b = subscriber_b.get_nowait()
+
+    assert event_a["type"] == "parking_status"
+    assert event_b["type"] == "parking_status"
+    assert event_a["slots"][0]["status"] == "VACANT"
+
+    # The queue keeps only the latest observation.
+    second = {
+        **first,
+        "timestamp": "2026-12-20T10:00:01Z",
+        "summary": {
+            "VACANT": 0,
+            "OCCUPIED": 1,
+            "UNKNOWN": 0,
+        },
+        "slots": [
+            {
+                "slot_id": "P01",
+                "status": "OCCUPIED",
+                "confidence": 0.98,
+            }
+        ],
+    }
+
+    service.publish(second)
+
+    assert subscriber_a.get_nowait()["slots"][0]["status"] == "OCCUPIED"
+    assert subscriber_b.get_nowait()["slots"][0]["status"] == "OCCUPIED"
+
+
+def test_duplicate_snapshot_is_not_published_twice():
+    service = ParkingPipelineService()
+    subscriber, _, _, _ = service.subscribe()
+
+    snapshot = {
+        "timestamp": "2026-12-20T10:00:00Z",
+        "summary": {
+            "VACANT": 1,
+            "OCCUPIED": 0,
+            "UNKNOWN": 0,
+        },
+        "slots": [
+            {
+                "slot_id": "P01",
+                "status": "VACANT",
+                "confidence": 0.95,
+            }
+        ],
+        "status_source": "classifier",
+    }
+
+    service.publish(snapshot)
+    first_event = subscriber.get_nowait()
+
+    duplicate = {
+        **snapshot,
+        "timestamp": "2026-12-20T10:00:01Z",
+    }
+
+    service.publish(duplicate)
+
+    assert subscriber.empty()
+    assert service.snapshot()["timestamp"] == duplicate["timestamp"]
+    assert first_event["timestamp"] == snapshot["timestamp"]
+
+
+def test_unsubscribe_removes_subscriber():
+    service = ParkingPipelineService()
+
+    subscriber, _, _, _ = service.subscribe()
+
+    assert subscriber in service._subscribers
+
+    service.unsubscribe(subscriber)
+
+    assert subscriber not in service._subscribers
