@@ -1,0 +1,7 @@
+.activity-empty {
+  display: grid;
+  min-height: 140px;
+  place-items: center;
+  color: var(--text-muted);
+  font-size: 11px;
+}
