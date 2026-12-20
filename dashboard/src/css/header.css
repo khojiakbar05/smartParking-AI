@@ -1,0 +1,162 @@
+.dashboard-header {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  min-height: 76px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 36px;
+  border-bottom: 1px solid var(--border);
+  background: #0b1220ee;
+  backdrop-filter: blur(14px);
+}
+
+.header-left,
+.header-actions {
+  display: flex;
+  align-items: center;
+}
+
+.header-left {
+  gap: 13px;
+}
+
+.breadcrumb {
+  margin-bottom: 5px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.header-left h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.header-actions {
+  gap: 17px;
+}
+
+.header-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.header-icon-button {
+  position: relative;
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #111a2a;
+  color: #9eacc1;
+  cursor: pointer;
+}
+
+.header-icon-button:hover {
+  color: white;
+  background: #19263b;
+}
+
+.notification-dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #111a2a;
+  border-radius: 50%;
+  background: #ed7777;
+}
+
+.header-divider {
+  width: 1px;
+  height: 32px;
+  background: var(--border);
+}
+
+.profile-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.profile-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #36537b;
+  border-radius: 9px;
+  background: #1b3559;
+  color: #a9caff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.profile-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.profile-info strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.profile-info span {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.profile-button > svg {
+  color: var(--text-muted);
+}
+
+.mobile-menu {
+  display: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+@media (max-width: 850px) {
+  .dashboard-header {
+    padding: 12px 20px;
+  }
+
+  .mobile-menu {
+    display: grid;
+    place-items: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .dashboard-header {
+    padding: 12px 15px;
+  }
+
+  .header-actions {
+    gap: 9px;
+  }
+
+  .header-date,
+  .header-divider,
+  .profile-info,
+  .profile-button > svg {
+    display: none;
+  }
+}
