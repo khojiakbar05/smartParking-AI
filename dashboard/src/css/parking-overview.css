@@ -1,0 +1,73 @@
+.parking-empty-state,
+.analytics-empty-state {
+  display: flex;
+  min-height: 210px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 25px;
+  text-align: center;
+}
+
+.empty-icon,
+.empty-chart {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  margin-bottom: 14px;
+  border: 1px solid #263c5c;
+  border-radius: 14px;
+  background: #172943;
+  color: #78aaff;
+}
+
+.parking-empty-state strong,
+.analytics-empty-state strong {
+  margin-bottom: 8px;
+  color: #dce6f5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.parking-empty-state > span,
+.analytics-empty-state > span {
+  max-width: 270px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.parking-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 19px;
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+
+.parking-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.legend-dot.available {
+  background: #28c992;
+}
+
+.legend-dot.occupied {
+  background: #f2a54a;
+}
+
+.legend-dot.unknown {
+  background: #71819b;
+}
