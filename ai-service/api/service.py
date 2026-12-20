@@ -47,22 +47,36 @@ class ParkingPipelineService:
     def _now():
         return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
-    def _run(self):
-        try:
-            result = self._runner(
-                stop_event=self._stop_event,
-                on_update=self.publish,
-                on_state=self._set_state,
-                on_camera_state=self._set_camera_status,
-                preview=False,
-            )
-            with self._lock:
-                state = self._state
-            if result and state != "error":
-                self._set_state("error", f"Parking pipeline exited with code {result}.")
-        except Exception as exc:
-            logger.exception("Parking pipeline worker failed")
-            self._set_state("error", f"{type(exc).__name__}: {exc}")
+    
+def _run(self):
+    try:
+        result = self._runner(
+            stop_event=self._stop_event,
+            on_update=self.publish,
+            on_state=self._set_state,
+            on_camera_state=self._set_camera_status,
+            preview=False,
+        )
+
+        if self._stop_event.is_set():
+            return
+
+        with self._lock:
+            if self._state == "error":
+                return
+
+        self._set_state(
+            "error",
+            f"Parking pipeline stopped unexpectedly. Exit code: {result}"
+        )
+
+    except Exception as exc:
+        logger.exception("Parking pipeline worker failed")
+        self._set_state(
+            "error",
+            f"{type(exc).__name__}: {exc}"
+        )
+
 
     @staticmethod
     def _signature(snapshot):
