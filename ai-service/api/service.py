@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import logging
 from queue import Empty, Queue
 import threading
+import cv2
 
 from parking_detection import run as run_parking_pipeline
 
@@ -18,6 +19,9 @@ class ParkingPipelineService:
     def __init__(self, runner=None):
         self._runner = runner or run_parking_pipeline
         self._lock = threading.RLock()
+        self._frame_condition = threading.Condition(self._lock)
+        self._latest_frame_jpeg = None
+        self._frame_sequence = 0
         self._stop_event = threading.Event()
         self._thread = None
         self._subscribers = set()
