@@ -63,6 +63,7 @@ class ParkingPipelineService:
                 on_update=self.publish,
                 on_state=self._set_state,
                 on_camera_state=self._set_camera_status,
+                on_frame=self.publish_frame,
                 preview=False,
             )
 
@@ -83,7 +84,7 @@ class ParkingPipelineService:
             self._set_state(
                 "error",
                 f"{type(exc).__name__}: {exc}"
-            )
+            )  
 
     @staticmethod
     def _signature(snapshot):
