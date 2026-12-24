@@ -1,19 +1,24 @@
 """HTTP and WebSocket API backed by one existing parking pipeline instance."""
 
 import asyncio
-from contextlib import asynccontextmanager
-from datetime import datetime, timezone
 import logging
 import math
 import os
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from queue import Empty
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
+from parking_detection import SLOTS_PATH
+from parking_logic import load_slots
 
 from api.service import ParkingPipelineService
-from parking_logic import load_slots
-from parking_detection import SLOTS_PATH
 
 logger = logging.getLogger(__name__)
 
@@ -160,7 +165,7 @@ def create_app(pipeline_service=None, websocket_heartbeat_seconds=None):
                 now = loop.time()
                 if now >= next_heartbeat:
                     state = service.status()
-                    server_timestamp = datetime.now(timezone.utc).isoformat(
+                    server_timestamp = datetime.now(UTC).isoformat(
                         timespec="milliseconds"
                     )
                     await websocket.send_json({

@@ -1,16 +1,14 @@
 """Real-time YOLO11n parking occupancy detection."""
 
 import argparse
-from datetime import datetime, timezone
 import threading
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import cv2
 import numpy as np
 import torch
-from ultralytics import YOLO
-
 from camera_devices import open_selected_camera
 from parking_logic import (
     TemporalOccupancy,
@@ -18,14 +16,14 @@ from parking_logic import (
     load_slots,
     slot_vehicle_overlaps,
 )
-from slot_crops import crop_slots
 from slot_classifier import (
     SlotStatus,
     SlotStatusSmoother,
     TorchSlotClassifier,
     fuse_classifier_and_vehicle,
 )
-
+from slot_crops import crop_slots
+from ultralytics import YOLO
 
 # Application configuration
 BASE_DIR = Path(__file__).resolve().parent
@@ -75,7 +73,7 @@ class LatestFrameCamera:
                 # concurrently from different threads.
                 with self.capture_lock:
                     ok, frame = self.capture.read()
-            except Exception as exc:
+            except cv2.error as exc:
                 with self.lock:
                     self.error = f"Kamera kadrini o'qishda xato: {exc}"
                 return
@@ -111,8 +109,8 @@ class LatestFrameCamera:
         with self.capture_lock:
             try:
                 self.capture.release()
-            except Exception:
-                pass
+            except cv2.error as exc:
+                print(f"Camera release failed: {exc}")
         if self.thread.is_alive():
             self.thread.join(timeout=2.0)
 
@@ -179,7 +177,7 @@ def print_raw_detections(label, detections, names):
 
 
 def vehicle_class_counts(detections, names):
-    boxes, confidences, classes, _ = detections
+    boxes, _confidences, classes, _ = detections
     counts = {names[class_id]: 0 for class_id in VEHICLE_CLASS_IDS}
     for class_id in classes:
         name = names.get(int(class_id), str(class_id))
@@ -309,7 +307,7 @@ def run_yolo_diagnostics(model, device):
             raise RuntimeError(f"Annotatsiyalangan rasm saqlanmadi: {annotated_path}")
         print(f"Annotated raw detections image: {annotated_path}")
         return 0
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - diagnostics must report backend failures.
         print(f"YOLO diagnostics failed: {type(exc).__name__}: {exc}")
         return 1
     finally:
@@ -332,7 +330,7 @@ def log_raw_and_vehicle_debug(now, last_log, raw_detections,
             f"Bounding box: {coords}"
         )
 
-    vehicle_boxes, vehicle_confidences, vehicle_classes, _ = vehicle_detections
+    vehicle_boxes, _vehicle_confidences, vehicle_classes, _ = vehicle_detections
     counts = {name: 0 for name in ("car", "motorcycle", "bus", "truck")}
     for class_id in vehicle_classes:
         class_name = names.get(int(class_id), str(class_id))
@@ -398,8 +396,10 @@ def annotate_slot_classifications(frame, slot_masks, statuses, detections,
     cv2.rectangle(frame, (10, 10), (700, 185), (25, 25, 25), -1)
     lines = [
         f"Vehicles (independent YOLO): {len(boxes)}",
-        f"Total: {len(slot_masks)}  Occupied: {counts[SlotStatus.OCCUPIED]}  "
-        f"Available/Vacant: {counts[SlotStatus.VACANT]}",
+        (
+            f"Total: {len(slot_masks)}  Occupied: {counts[SlotStatus.OCCUPIED]}  "
+            f"Available/Vacant: {counts[SlotStatus.VACANT]}"
+        ),
         f"Uncertain/Unknown: {counts[SlotStatus.UNKNOWN]}",
         f"FPS: {fps:.1f}",
     ]
@@ -524,7 +524,7 @@ def build_api_status(slot_masks, states, slot_ratios, detections,
     }
     return {
         "success": True,
-        "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        "timestamp": datetime.now(UTC).isoformat(timespec="milliseconds"),
         "summary": summary,
         "slots": slots,
         "status_source": "slot_classifier" if classifier_enabled else "vehicle_overlap",
@@ -545,7 +545,7 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
         if on_state is not None:
             try:
                 on_state(state, error)
-            except Exception as callback_error:
+            except Exception as callback_error:  # noqa: BLE001 - callbacks are external boundaries.
                 print(f"Pipeline state callback xatosi: {callback_error}")
 
     def notify_camera_state(state):
@@ -554,7 +554,7 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
         if on_camera_state is not None:
             try:
                 on_camera_state(state)
-            except Exception as callback_error:
+            except Exception as callback_error:  # noqa: BLE001 - callbacks are external boundaries.
                 print(f"Camera state callback xatosi: {callback_error}")
 
     try:
@@ -720,7 +720,7 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
                         slot_masks, states, ratios, detections,
                         alignment_warning, classifier_enabled=slot_classifier is not None,
                     ))
-                except Exception as callback_error:
+                except Exception as callback_error:  # noqa: BLE001 - callbacks are external boundaries.
                     print(f"API status callback xatosi: {callback_error}")
 
             # Always create the annotated frame, even in API/headless mode.
@@ -771,7 +771,7 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
             if on_frame is not None:
                 try:
                     on_frame(display)
-                except Exception as callback_error:
+                except Exception as callback_error:  # noqa: BLE001 - callbacks are external boundaries.
                     print(f"Camera frame callback xatosi: {callback_error}")
 
             # Local desktop preview remains optional.
@@ -785,7 +785,7 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
     except KeyboardInterrupt:
         print("\nDastur foydalanuvchi tomonidan to'xtatildi.")
         return 0
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - report pipeline failures to the API caller.
         print(f"Parking detection xatosi: {exc}")
         notify_state("error", str(exc))
         return 1

@@ -2,12 +2,12 @@
 """Thread-safe bridge between the camera pipeline and API clients."""
 
 import copy
-from datetime import datetime, timezone
 import logging
-from queue import Empty, Full, Queue
 import threading
-import cv2
+from datetime import UTC, datetime
+from queue import Empty, Full, Queue
 
+import cv2
 from parking_detection import run as run_parking_pipeline
 
 logger = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ class ParkingPipelineService:
 
     @staticmethod
     def _now():
-        return datetime.now(timezone.utc).isoformat(
+        return datetime.now(UTC).isoformat(
             timespec="milliseconds"
         )
 
@@ -126,9 +126,8 @@ class ParkingPipelineService:
 
                 try:
                     subscriber.put_nowait(event)
-                except Exception:
+                except Full:
                     logger.debug("Could not publish to subscriber")
-                    continue
 
     def _set_state(self, state, error=None):
         with self._lock:
@@ -165,8 +164,8 @@ class ParkingPipelineService:
 
                     try:
                         subscriber.put_nowait(event)
-                    except Exception:
-                        continue
+                    except Full:
+                        logger.debug("Could not publish pipeline error to subscriber")
 
     def _set_camera_status(self, camera_status):
         with self._lock:
