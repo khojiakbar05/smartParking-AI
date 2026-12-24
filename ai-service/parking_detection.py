@@ -534,6 +534,10 @@ def build_api_status(slot_masks, states, slot_ratios, detections,
 def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
         on_update=None, on_state=None, on_camera_state=None,
         on_frame=None, preview=True):
+    stop_event = stop_event if stop_event is not None else threading.Event()
+    pipeline_state = "starting"
+    camera_state = "disconnected"
+    stream = None
 
     def notify_state(state, error=None):
         nonlocal pipeline_state
@@ -633,7 +637,9 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
                         "and re-edit slots from this camera if needed. JSON was not changed."
                     )
 
-            if slot_masks is None or slot_masks[0].mask.shape != (frame_height, frame_width):
+            if (slot_masks is None
+                    or not slot_masks
+                    or slot_masks[0].mask.shape != (frame_height, frame_width)):
                 slot_masks = build_slot_masks(
                     slots,
                     (source_width, source_height),
@@ -717,7 +723,7 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
                 except Exception as callback_error:
                     print(f"API status callback xatosi: {callback_error}")
 
-                        # Always create the annotated frame, even in API/headless mode.
+            # Always create the annotated frame, even in API/headless mode.
             if slot_classifier is not None:
                 display = annotate_slot_classifications(
                     frame, slot_masks, states, detections, model.names, fps
@@ -772,8 +778,6 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
             if preview:
                 cv2.imshow(PREVIEW_WINDOW, display)
 
-                if cv2.waitKey(1) & 0xFF in (ord("q"), ord("Q")):
-                    break
                 if cv2.waitKey(1) & 0xFF in (ord("q"), ord("Q")):
                     break
 

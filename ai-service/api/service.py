@@ -4,7 +4,7 @@
 import copy
 from datetime import datetime, timezone
 import logging
-from queue import Empty, Queue
+from queue import Empty, Full, Queue
 import threading
 import cv2
 
