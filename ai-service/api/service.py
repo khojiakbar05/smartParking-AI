@@ -48,6 +48,7 @@ class ParkingPipelineService:
             self._camera_status = "starting"
             self._error = None
             self._state_changed_at = self._now()
+            self._frame_condition.notify_all()
 
             self._thread = threading.Thread(
                 target=self._run,
@@ -137,6 +138,9 @@ class ParkingPipelineService:
             self._state_changed_at = self._now()
 
             if previous_state != state:
+                self._frame_condition.notify_all()
+
+            if previous_state != state:
                 logger.info(
                     "Parking pipeline status: %s -> %s",
                     previous_state,
@@ -189,6 +193,7 @@ class ParkingPipelineService:
             self._state = "stopping"
             self._state_changed_at = self._now()
             self._stop_event.set()
+            self._frame_condition.notify_all()
 
         if thread.is_alive():
             thread.join(timeout=timeout)
@@ -200,12 +205,14 @@ class ParkingPipelineService:
                     "Pipeline shutdown timed out; camera release is pending."
                 )
                 self._state_changed_at = self._now()
+                self._frame_condition.notify_all()
 
             elif self._state != "error":
                 self._state = "stopped"
                 self._camera_status = "disconnected"
                 self._error = None
                 self._state_changed_at = self._now()
+                self._frame_condition.notify_all()
 
     def snapshot(self):
         with self._lock:
@@ -241,3 +248,42 @@ class ParkingPipelineService:
     def unsubscribe(self, subscriber):
         with self._lock:
             self._subscribers.discard(subscriber)
+
+    def publish_frame(self, frame):
+        """Encode and publish the latest annotated camera frame."""
+        success, encoded = cv2.imencode(
+            ".jpg",
+            frame,
+            [cv2.IMWRITE_JPEG_QUALITY, 80],
+        )
+
+        if not success:
+            logger.warning("Could not encode camera frame")
+            return
+
+        jpeg = encoded.tobytes()
+
+        with self._frame_condition:
+            self._latest_frame_jpeg = jpeg
+            self._frame_sequence += 1
+            self._frame_condition.notify_all()
+
+    def wait_for_frame(self, last_sequence, timeout=10.0):
+        """Wait for a newer JPEG frame without polling."""
+        with self._frame_condition:
+            self._frame_condition.wait_for(
+                lambda: (
+                    self._frame_sequence > last_sequence
+                    or self._state in ("stopped", "error")
+                ),
+                timeout=timeout,
+            )
+
+            if self._frame_sequence <= last_sequence:
+                return None, last_sequence, self._state
+
+            return (
+                self._latest_frame_jpeg,
+                self._frame_sequence,
+                self._state,
+            )
