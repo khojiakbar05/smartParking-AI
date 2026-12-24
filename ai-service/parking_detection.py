@@ -532,11 +532,8 @@ def build_api_status(slot_masks, states, slot_ratios, detections,
 
 
 def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
-        on_update=None, on_state=None, on_camera_state=None, preview=True):
-    stream = None
-    stop_event = stop_event or threading.Event()
-    pipeline_state = "starting"
-    camera_state = "starting"
+        on_update=None, on_state=None, on_camera_state=None,
+        on_frame=None, preview=True):
 
     def notify_state(state, error=None):
         nonlocal pipeline_state
@@ -720,11 +717,13 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
                 except Exception as callback_error:
                     print(f"API status callback xatosi: {callback_error}")
 
-            if preview and slot_classifier is not None:
+                        # Always create the annotated frame, even in API/headless mode.
+            if slot_classifier is not None:
                 display = annotate_slot_classifications(
                     frame, slot_masks, states, detections, model.names, fps
                 )
-                if DEBUG_MODE and now - last_debug_log >= DEBUG_LOG_INTERVAL_SECONDS:
+
+                if preview and DEBUG_MODE and now - last_debug_log >= DEBUG_LOG_INTERVAL_SECONDS:
                     summary = {
                         slot_id: {
                             "status": item.status.value,
@@ -736,18 +735,45 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
                     print(f"Slot classifier results: {summary}")
                     print(f"YOLO vehicles (independent): {len(detections[0])}")
                     last_debug_log = now
-            elif preview:
+
+            else:
                 display = annotate_frame(
-                    frame, slot_masks, states, ratios, detections, model.names, fps,
+                    frame,
+                    slot_masks,
+                    states,
+                    ratios,
+                    detections,
+                    model.names,
+                    fps,
                     alignment_warning=alignment_warning,
                 )
-                last_debug_log = log_raw_and_vehicle_debug(
-                    now, last_debug_log, raw_detections, detections,
-                    model.names, vehicle_slot_overlaps, ratios, states,
-                    alignment_warning,
-                )
+
+                if preview:
+                    last_debug_log = log_raw_and_vehicle_debug(
+                        now,
+                        last_debug_log,
+                        raw_detections,
+                        detections,
+                        model.names,
+                        vehicle_slot_overlaps,
+                        ratios,
+                        states,
+                        alignment_warning,
+                    )
+
+            # Publish the processed frame to the API.
+            if on_frame is not None:
+                try:
+                    on_frame(display)
+                except Exception as callback_error:
+                    print(f"Camera frame callback xatosi: {callback_error}")
+
+            # Local desktop preview remains optional.
             if preview:
                 cv2.imshow(PREVIEW_WINDOW, display)
+
+                if cv2.waitKey(1) & 0xFF in (ord("q"), ord("Q")):
+                    break
                 if cv2.waitKey(1) & 0xFF in (ord("q"), ord("Q")):
                     break
 
