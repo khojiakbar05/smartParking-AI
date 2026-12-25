@@ -5,6 +5,7 @@
 .env
 .DS_Store
 node_modules/
+.next/
 dist/
 build/
 smartParking-AI-backup.bundle

@@ -11,14 +11,16 @@ from queue import Empty
 from fastapi import (
     FastAPI,
     HTTPException,
+    Request,
     WebSocket,
     WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from parking_detection import SLOTS_PATH
-from parking_logic import load_slots
+from fastapi.responses import StreamingResponse
 
 from api.service import ParkingPipelineService
+from parking_detection import SLOTS_PATH
+from parking_logic import load_slots
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +115,42 @@ def create_app(pipeline_service=None, websocket_heartbeat_seconds=None):
             "total_slots": len(slots),
             "slots": slots,
         }
+
+    @app.get("/api/camera/stream")
+    async def camera_stream(request: Request):
+        async def generate_frames():
+            last_sequence = 0
+            while not await request.is_disconnected():
+                jpeg, sequence, state = await asyncio.to_thread(
+                    service.wait_for_frame,
+                    last_sequence,
+                    1.0,
+                )
+
+                if state in ("stopping", "stopped", "error"):
+                    break
+                if jpeg is None:
+                    continue
+
+                last_sequence = sequence
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n"
+                    + f"Content-Length: {len(jpeg)}\r\n\r\n".encode("ascii")
+                    + jpeg
+                    + b"\r\n"
+                )
+
+        return StreamingResponse(
+            generate_frames(),
+            media_type="multipart/x-mixed-replace; boundary=frame",
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     @app.websocket("/ws/parking")
     async def parking_updates(websocket: WebSocket):

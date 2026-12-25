@@ -1,0 +1,125 @@
+.camera-panel {
+  margin-bottom: 18px;
+}
+
+.camera-panel-heading {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.camera-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.camera-live-tag > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.camera-live-tag.is-live {
+  border-color: #1c654f;
+  background: #123528;
+  color: #45d9a2;
+}
+
+.camera-frame {
+  position: relative;
+  display: grid;
+  min-height: 220px;
+  max-height: 560px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #080d16;
+}
+
+.camera-frame > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.camera-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px;
+  background: #080d16e8;
+  text-align: center;
+}
+
+.camera-overlay-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  margin-bottom: 3px;
+  border: 1px solid #263c5c;
+  border-radius: 13px;
+  background: #172943;
+  color: #78aaff;
+}
+
+.camera-overlay strong {
+  color: #dce6f5;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.camera-overlay > span {
+  max-width: 420px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.camera-frame[data-state="offline"] .camera-overlay-icon,
+.camera-frame[data-state="error"] .camera-overlay-icon {
+  border-color: #5a3034;
+  background: #2b1b22;
+  color: #f08a8e;
+}
+
+.camera-retry-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  padding: 8px 11px;
+  border: 1px solid #344968;
+  border-radius: 7px;
+  background: #172943;
+  color: #dce6f5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.camera-retry-button:hover {
+  background: #203755;
+}
+
+@media (max-width: 560px) {
+  .camera-frame {
+    min-height: 190px;
+    aspect-ratio: 4 / 3;
+  }
+}

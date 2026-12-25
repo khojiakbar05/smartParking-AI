@@ -8,6 +8,7 @@ import "../css/parking-overview.css";
 import "../css/analytics.css";
 import "../css/activity.css";
 import "../css/system-health.css";
+import "../css/live-camera.css";
 
 export const metadata: Metadata = {
   title: "SmartParking AI | Dashboard",

@@ -3,8 +3,6 @@ import {
   ParkingSquare,
   CircleParking,
   Activity,
-  ArrowUpRight,
-  ArrowDownRight,
   MoreHorizontal,
   Clock3,
   Video,
@@ -13,6 +11,7 @@ import {
 
 import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
+import LiveCamera from "@/components/LiveCamera";
 
 const stats = [
   {
@@ -89,6 +88,10 @@ export default function DashboardPage() {
                 <div className="stat-detail">{detail}</div>
               </article>
             ))}
+          </section>
+
+          <section className="camera-section" aria-label="Live parking camera">
+            <LiveCamera />
           </section>
 
           <section className="dashboard-grid">

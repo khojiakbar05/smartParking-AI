@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from queue import Empty, Full, Queue
 
 import cv2
+
 from parking_detection import run as run_parking_pipeline
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ class ParkingPipelineService:
             self._camera_status = "starting"
             self._error = None
             self._state_changed_at = self._now()
+            self._latest_frame_jpeg = None
             self._frame_condition.notify_all()
 
             self._thread = threading.Thread(
@@ -187,6 +189,7 @@ class ParkingPipelineService:
                 self._state = "stopped"
                 self._camera_status = "disconnected"
                 self._state_changed_at = self._now()
+                self._frame_condition.notify_all()
                 return
 
             self._state = "stopping"
@@ -226,6 +229,7 @@ class ParkingPipelineService:
                     self._snapshot is not None
                     and self._state == "running"
                 ),
+                "frame_ready": self._latest_frame_jpeg is not None,
                 "last_update": (
                     self._snapshot or {}
                 ).get("timestamp"),
@@ -250,11 +254,15 @@ class ParkingPipelineService:
 
     def publish_frame(self, frame):
         """Encode and publish the latest annotated camera frame."""
-        success, encoded = cv2.imencode(
-            ".jpg",
-            frame,
-            [cv2.IMWRITE_JPEG_QUALITY, 80],
-        )
+        try:
+            success, encoded = cv2.imencode(
+                ".jpg",
+                frame,
+                [cv2.IMWRITE_JPEG_QUALITY, 80],
+            )
+        except cv2.error:
+            logger.exception("Could not encode camera frame")
+            return
 
         if not success:
             logger.warning("Could not encode camera frame")
@@ -272,8 +280,11 @@ class ParkingPipelineService:
         with self._frame_condition:
             self._frame_condition.wait_for(
                 lambda: (
-                    self._frame_sequence > last_sequence
-                    or self._state in ("stopped", "error")
+                    (
+                        self._latest_frame_jpeg is not None
+                        and self._frame_sequence > last_sequence
+                    )
+                    or self._state in ("stopping", "stopped", "error")
                 ),
                 timeout=timeout,
             )

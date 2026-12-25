@@ -9,6 +9,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
+from ultralytics import YOLO
+
 from camera_devices import open_selected_camera
 from parking_logic import (
     TemporalOccupancy,
@@ -23,7 +25,6 @@ from slot_classifier import (
     fuse_classifier_and_vehicle,
 )
 from slot_crops import crop_slots
-from ultralytics import YOLO
 
 # Application configuration
 BASE_DIR = Path(__file__).resolve().parent
