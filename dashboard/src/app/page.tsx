@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -11,13 +10,7 @@ import {
   Video,
   Cpu,
 } from "lucide-react";
-import {
-  PieChart,
-  Pie,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-} from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 
 import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
@@ -123,7 +116,8 @@ export default function DashboardPage() {
       setParking({
         ...counts,
         timestamp: slotsData.timestamp ?? null,
-        pipeline_status: slotsData.pipeline_status ?? healthData.pipeline_status,
+        pipeline_status:
+          slotsData.pipeline_status ?? healthData.pipeline_status,
         vehicle_count: 0,
         slots,
       });
@@ -136,10 +130,18 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    void loadData();
-    const interval = window.setInterval(() => void loadData(), 2500);
+    const initialTimeout = window.setTimeout(() => {
+      void loadData();
+    }, 0);
 
-    return () => window.clearInterval(interval);
+    const interval = window.setInterval(() => {
+      void loadData();
+    }, 2500);
+
+    return () => {
+      window.clearTimeout(initialTimeout);
+      window.clearInterval(interval);
+    };
   }, [loadData]);
 
   const stats = [
@@ -195,15 +197,17 @@ export default function DashboardPage() {
             <div>
               <h2>Parking Dashboard</h2>
               <p>
-                Monitor your parking infrastructure and AI detection system
-                in real time.
+                Monitor your parking infrastructure and AI detection system in
+                real time.
               </p>
             </div>
 
             <div className="connection-status">
               <span className={`status-pulse ${connected ? "" : "offline"}`} />
               <span>
-                {connected ? "AI Pipeline Connected" : "Connecting to system..."}
+                {connected
+                  ? "AI Pipeline Connected"
+                  : "Connecting to system..."}
               </span>
             </div>
           </section>
@@ -266,9 +270,15 @@ export default function DashboardPage() {
               )}
 
               <div className="parking-legend">
-                <span><i className="legend-dot available" /> Available</span>
-                <span><i className="legend-dot occupied" /> Occupied</span>
-                <span><i className="legend-dot unknown" /> Unknown</span>
+                <span>
+                  <i className="legend-dot available" /> Available
+                </span>
+                <span>
+                  <i className="legend-dot occupied" /> Occupied
+                </span>
+                <span>
+                  <i className="legend-dot unknown" /> Unknown
+                </span>
               </div>
             </article>
 
@@ -296,10 +306,7 @@ export default function DashboardPage() {
                           paddingAngle={3}
                         >
                           {distribution.map((entry, index) => (
-                            <Cell
-                              key={entry.name}
-                              fill={COLORS[index]}
-                            />
+                            <Cell key={entry.name} fill={COLORS[index]} />
                           ))}
                         </Pie>
                         <Tooltip />
@@ -358,36 +365,52 @@ export default function DashboardPage() {
                   <h3>System Health</h3>
                   <p>Infrastructure status</p>
                 </div>
-                <span className={pipelineOnline ? "health-waiting" : "health-waiting"}>
+                <span
+                  className={
+                    pipelineOnline ? "health-waiting" : "health-waiting"
+                  }
+                >
                   {pipelineOnline ? "Operational" : "Checking"}
                 </span>
               </div>
 
               <div className="health-item">
-                <div className="health-item-icon"><Cpu size={18} /></div>
+                <div className="health-item-icon">
+                  <Cpu size={18} />
+                </div>
                 <div className="health-item-copy">
                   <strong>AI Pipeline</strong>
                   <span>{health?.pipeline_status ?? "Connecting"}</span>
                 </div>
-                <span className={`health-indicator ${pipelineOnline ? "online" : "pending"}`} />
+                <span
+                  className={`health-indicator ${pipelineOnline ? "online" : "pending"}`}
+                />
               </div>
 
               <div className="health-item">
-                <div className="health-item-icon"><Video size={18} /></div>
+                <div className="health-item-icon">
+                  <Video size={18} />
+                </div>
                 <div className="health-item-copy">
                   <strong>Camera</strong>
                   <span>{health?.camera_status ?? "Connecting"}</span>
                 </div>
-                <span className={`health-indicator ${cameraOnline ? "online" : "pending"}`} />
+                <span
+                  className={`health-indicator ${cameraOnline ? "online" : "pending"}`}
+                />
               </div>
 
               <div className="health-item">
-                <div className="health-item-icon"><Activity size={18} /></div>
+                <div className="health-item-icon">
+                  <Activity size={18} />
+                </div>
                 <div className="health-item-copy">
                   <strong>Backend API</strong>
                   <span>{health ? "Connected" : "Unavailable"}</span>
                 </div>
-                <span className={`health-indicator ${health ? "online" : "pending"}`} />
+                <span
+                  className={`health-indicator ${health ? "online" : "pending"}`}
+                />
               </div>
             </article>
           </section>
