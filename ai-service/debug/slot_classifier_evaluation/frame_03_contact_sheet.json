@@ -1,0 +1,128 @@
+{
+  "frame": "debug/camera_20261116_035222/frame_03.jpg",
+  "slots": "/Users/khojiakbarkarimjonov/Desktop/smartParking-AI/ai-service/parking_slots.json",
+  "checkpoint": "/Users/khojiakbarkarimjonov/Desktop/smartParking-AI/ai-service/models/cnr_slot_classifier.pt",
+  "architecture": "mobilenet_v3_small",
+  "class_names": [
+    "VACANT",
+    "OCCUPIED"
+  ],
+  "image_size": 224,
+  "confidence_threshold": 0.75,
+  "target_labels_available": false,
+  "accuracy_computed": false,
+  "predictions": [
+    {
+      "slot_id": "P01",
+      "status": "OCCUPIED",
+      "confidence": 0.9999985694885254,
+      "crop_method": "perspective",
+      "crop_width": 200,
+      "crop_height": 257
+    },
+    {
+      "slot_id": "P02",
+      "status": "OCCUPIED",
+      "confidence": 0.999556839466095,
+      "crop_method": "perspective",
+      "crop_width": 186,
+      "crop_height": 247
+    },
+    {
+      "slot_id": "P03",
+      "status": "OCCUPIED",
+      "confidence": 0.9915212392807007,
+      "crop_method": "perspective",
+      "crop_width": 183,
+      "crop_height": 231
+    },
+    {
+      "slot_id": "P04",
+      "status": "AVAILABLE",
+      "confidence": 0.855688750743866,
+      "crop_method": "perspective",
+      "crop_width": 175,
+      "crop_height": 235
+    },
+    {
+      "slot_id": "P05",
+      "status": "UNKNOWN",
+      "confidence": 0.5553489327430725,
+      "crop_method": "perspective",
+      "crop_width": 179,
+      "crop_height": 233
+    },
+    {
+      "slot_id": "P06",
+      "status": "AVAILABLE",
+      "confidence": 0.9880121946334839,
+      "crop_method": "perspective",
+      "crop_width": 192,
+      "crop_height": 238
+    },
+    {
+      "slot_id": "P07",
+      "status": "OCCUPIED",
+      "confidence": 0.7737780809402466,
+      "crop_method": "perspective",
+      "crop_width": 193,
+      "crop_height": 203
+    },
+    {
+      "slot_id": "P08",
+      "status": "OCCUPIED",
+      "confidence": 0.9999985694885254,
+      "crop_method": "perspective",
+      "crop_width": 191,
+      "crop_height": 396
+    },
+    {
+      "slot_id": "P09",
+      "status": "OCCUPIED",
+      "confidence": 0.8772070407867432,
+      "crop_method": "perspective",
+      "crop_width": 201,
+      "crop_height": 407
+    },
+    {
+      "slot_id": "P10",
+      "status": "UNKNOWN",
+      "confidence": 0.727206826210022,
+      "crop_method": "perspective",
+      "crop_width": 191,
+      "crop_height": 420
+    },
+    {
+      "slot_id": "P11",
+      "status": "OCCUPIED",
+      "confidence": 0.975892186164856,
+      "crop_method": "perspective",
+      "crop_width": 204,
+      "crop_height": 423
+    },
+    {
+      "slot_id": "P12",
+      "status": "OCCUPIED",
+      "confidence": 0.9906180500984192,
+      "crop_method": "perspective",
+      "crop_width": 183,
+      "crop_height": 404
+    },
+    {
+      "slot_id": "P13",
+      "status": "OCCUPIED",
+      "confidence": 0.9847598671913147,
+      "crop_method": "perspective",
+      "crop_width": 187,
+      "crop_height": 397
+    },
+    {
+      "slot_id": "P14",
+      "status": "OCCUPIED",
+      "confidence": 0.9999817609786987,
+      "crop_method": "perspective",
+      "crop_width": 204,
+      "crop_height": 399
+    }
+  ]
+}

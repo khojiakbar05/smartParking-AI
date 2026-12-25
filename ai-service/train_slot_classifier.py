@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+import json
 from pathlib import Path
 import random
 
@@ -11,7 +12,11 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
-from slot_classifier import build_classifier_model, preprocess_crop
+from slot_classifier import (
+    build_classifier_model,
+    load_slot_checkpoint,
+    preprocess_crop,
+)
 
 
 CLASS_NAMES = ["VACANT", "OCCUPIED"]
@@ -34,25 +39,100 @@ class LabeledSlotCrops(Dataset):
 
 
 def split_samples(data_dir, seed):
+    data_dir = Path(data_dir)
+    manifest = data_dir / "manifest.jsonl"
+    if not manifest.is_file():
+        raise ValueError(
+            f"Manual sample manifest not found: {manifest}. "
+            "Collect samples with collect_slot_samples.py so split groups are recorded."
+        )
+
+    session_groups = {}
+    sample_paths = set()
+    for line_number, line in enumerate(manifest.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+            path = (data_dir / item["path"]).resolve()
+            session_id = str(item["session_id"])
+            label = str(item["label"]).upper()
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise ValueError(f"Invalid sample manifest row {line_number}: {exc}") from exc
+        if label not in ("VACANT", "OCCUPIED") or not session_id:
+            raise ValueError(f"Invalid label/session at manifest row {line_number}.")
+        if not path.is_file():
+            raise FileNotFoundError(f"Sample listed in manifest is missing: {path}")
+        label_index = 0 if label == "VACANT" else 1
+        session_groups.setdefault(session_id, []).append((path, label_index))
+        sample_paths.add(path)
+
+    disk_paths = {
+        path.resolve()
+        for label in ("vacant", "occupied")
+        for pattern in ("*.jpg", "*.jpeg")
+        for path in (data_dir / label).glob(pattern)
+    }
+    untracked = disk_paths - sample_paths
+    if untracked:
+        raise ValueError(
+            f"{len(untracked)} crop(s) lack session metadata. Recollect them with "
+            "the current collector or add valid manifest entries."
+        )
+
+    entries = [item for group in session_groups.values() for item in group]
+    counts = Counter(label for _path, label in entries)
+    if counts[0] < 5 or counts[1] < 5:
+        raise ValueError(
+            "Need at least 5 manually labeled crops per class; found "
+            f"VACANT={counts[0]}, OCCUPIED={counts[1]}."
+        )
+    if len(session_groups) < 3:
+        raise ValueError(
+            "Need at least 3 distinct collection sessions to create train, "
+            "validation, and held-out test splits without session leakage. "
+            "Run the collector in separate sessions with both labels represented."
+        )
+
+    sessions = list(session_groups)
     generator = random.Random(seed)
-    train_entries, validation_entries = [], []
-    counts = {}
-    for label_index, label in enumerate(("vacant", "occupied")):
-        files = sorted((data_dir / label).glob("*.jpg"))
-        files += sorted((data_dir / label).glob("*.jpeg"))
-        if len(files) < 5:
-            raise ValueError(
-                f"Need at least 5 manually labeled {label.upper()} crops; found {len(files)}. "
-                "Use collect_slot_samples.py first."
-            )
-        generator.shuffle(files)
-        validation_count = max(1, round(len(files) * 0.2))
-        validation_entries.extend((path, label_index) for path in files[:validation_count])
-        train_entries.extend((path, label_index) for path in files[validation_count:])
-        counts[label] = len(files)
-    generator.shuffle(train_entries)
-    generator.shuffle(validation_entries)
-    return train_entries, validation_entries, counts
+    for _attempt in range(500):
+        generator.shuffle(sessions)
+        test_count = max(1, round(len(sessions) * 0.15))
+        validation_count = max(1, round(len(sessions) * 0.15))
+        if test_count + validation_count >= len(sessions):
+            test_count = validation_count = 1
+        test_sessions = sessions[:test_count]
+        validation_sessions = sessions[test_count:test_count + validation_count]
+        train_sessions = sessions[test_count + validation_count:]
+        splits = [
+            [entry for session in group for entry in session_groups[session]]
+            for group in (train_sessions, validation_sessions, test_sessions)
+        ]
+        if all({label for _path, label in split} == {0, 1} for split in splits):
+            for split in splits:
+                generator.shuffle(split)
+            print("Sessions: " + ", ".join(
+                f"train={len(train_sessions)}" if i == 0 else
+                f"validation={len(validation_sessions)}" if i == 1 else
+                f"test={len(test_sessions)}"
+                for i in range(3)
+            ))
+            return (*splits, {"vacant": counts[0], "occupied": counts[1]})
+    raise ValueError(
+        "Could not make class-complete train/validation/test splits by session. "
+        "Collect more separate sessions with both VACANT and OCCUPIED slots."
+    )
+
+
+def evaluate_accuracy(model, loader, device):
+    correct = total = 0
+    with torch.inference_mode():
+        for images, labels in loader:
+            predictions = model(images.to(device)).argmax(1).cpu()
+            correct += int((predictions == labels).sum())
+            total += len(labels)
+    return correct / max(total, 1)
 
 
 def main():
@@ -63,6 +143,11 @@ def main():
                         default=Path(__file__).with_name("models") / "slot_classifier.pt")
     parser.add_argument("--architecture", choices=("mobilenet_v3_small", "efficientnet_b0"),
                         default="mobilenet_v3_small")
+    parser.add_argument(
+        "--initial-checkpoint", type=Path,
+        default=None,
+        help="Start from an existing parking classifier checkpoint.",
+    )
     parser.add_argument("--pretrained", action="store_true",
                         help="Download torchvision ImageNet weights for transfer learning.")
     parser.add_argument("--freeze-backbone", action="store_true")
@@ -80,9 +165,14 @@ def main():
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
-    train_entries, validation_entries, counts = split_samples(args.data_dir, args.seed)
-    print(f"Manual samples by class: {counts}")
-    print(f"Train={len(train_entries)} validation={len(validation_entries)}")
+    train_entries, validation_entries, test_entries, counts = split_samples(
+        args.data_dir, args.seed
+    )
+    print(f"Manual target-camera samples by class: {counts}")
+    print(
+        f"Train={len(train_entries)} validation={len(validation_entries)} "
+        f"test={len(test_entries)}"
+    )
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     print(f"Training device: {device}; architecture: {args.architecture}")
 
@@ -94,9 +184,29 @@ def main():
         LabeledSlotCrops(validation_entries, args.image_size),
         batch_size=args.batch_size, shuffle=False, num_workers=0,
     )
+    test_loader = DataLoader(
+        LabeledSlotCrops(test_entries, args.image_size),
+        batch_size=args.batch_size, shuffle=False, num_workers=0,
+    )
     model = build_classifier_model(
         args.architecture, num_classes=len(CLASS_NAMES), pretrained=args.pretrained
     )
+    initial_checkpoint = args.initial_checkpoint
+    if (initial_checkpoint is None
+            and args.architecture == "mobilenet_v3_small"):
+        default_initial = Path(__file__).with_name("models") / "cnr_slot_classifier.pt"
+        if default_initial.is_file():
+            initial_checkpoint = default_initial
+    if initial_checkpoint is not None:
+        initial = load_slot_checkpoint(initial_checkpoint)
+        if (initial.get("architecture") != args.architecture
+                or initial.get("class_names") != CLASS_NAMES):
+            raise ValueError(
+                "Initial checkpoint architecture/classes do not match the "
+                "selected training model."
+            )
+        model.load_state_dict(initial["state_dict"])
+        print(f"Fine-tuning initialization: {initial_checkpoint}")
     if args.freeze_backbone:
         for parameter in model.parameters():
             parameter.requires_grad = False
@@ -128,13 +238,7 @@ def main():
             train_loss += float(loss.detach().cpu()) * len(labels)
 
         model.eval()
-        correct = total = 0
-        with torch.inference_mode():
-            for images, labels in validation_loader:
-                logits = model(images.to(device))
-                correct += int((logits.argmax(1).cpu() == labels).sum())
-                total += len(labels)
-        accuracy = correct / max(total, 1)
+        accuracy = evaluate_accuracy(model, validation_loader, device)
         mean_loss = train_loss / max(len(train_entries), 1)
         print(
             f"epoch {epoch:03d}/{args.epochs}: "
@@ -149,6 +253,10 @@ def main():
 
     if best_state is None:
         raise RuntimeError("Training did not produce a checkpoint.")
+    model.load_state_dict(best_state)
+    model.eval()
+    test_accuracy = evaluate_accuracy(model, test_loader, device)
+    print(f"Held-out session test accuracy: {test_accuracy:.3f}")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     torch.save({
         "format_version": 1,
@@ -157,7 +265,8 @@ def main():
         "image_size": args.image_size,
         "confidence_threshold": args.confidence_threshold,
         "state_dict": best_state,
-        "validation_accuracy": best_accuracy,
+        "validation_accuracy": float(best_accuracy),
+        "test_accuracy": float(test_accuracy),
         "manual_sample_counts": counts,
         "seed": args.seed,
     }, args.output)

@@ -9,7 +9,10 @@ from queue import Empty, Full, Queue
 
 import cv2
 
-from parking_detection import run as run_parking_pipeline
+from parking_detection import (
+    configured_slot_classifier_path,
+    run as run_parking_pipeline,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -17,8 +20,11 @@ logger = logging.getLogger(__name__)
 class ParkingPipelineService:
     """Own one background pipeline and publish only its real observations."""
 
-    def __init__(self, runner=None):
+    def __init__(self, runner=None, slot_classifier_path=None):
         self._runner = runner or run_parking_pipeline
+        self._slot_classifier_path = configured_slot_classifier_path(
+            slot_classifier_path
+        )
         self._lock = threading.RLock()
         self._frame_condition = threading.Condition(self._lock)
         self._latest_frame_jpeg = None
@@ -62,6 +68,7 @@ class ParkingPipelineService:
     def _run(self):
         try:
             result = self._runner(
+                slot_classifier_path=self._slot_classifier_path,
                 stop_event=self._stop_event,
                 on_update=self.publish,
                 on_state=self._set_state,

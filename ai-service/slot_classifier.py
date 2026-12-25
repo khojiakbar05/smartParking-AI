@@ -25,6 +25,27 @@ class SlotPrediction:
     timestamp: str
 
 
+def load_slot_checkpoint(checkpoint_path):
+    """Safely load tensor weights and the NumPy scalar metadata in CNR files."""
+    safe_globals = []
+    core = getattr(np, "core", None)
+    multiarray = getattr(core, "multiarray", None)
+    if multiarray is None:
+        multiarray = getattr(getattr(np, "_core", None), "multiarray", None)
+    scalar = getattr(multiarray, "scalar", None)
+    if scalar is not None:
+        safe_globals.append(scalar)
+    safe_globals.append(np.dtype)
+    numpy_dtypes = getattr(np, "dtypes", None)
+    float64_dtype = getattr(numpy_dtypes, "Float64DType", None)
+    if float64_dtype is not None:
+        safe_globals.append(float64_dtype)
+    with torch.serialization.safe_globals(safe_globals):
+        return torch.load(
+            checkpoint_path, map_location="cpu", weights_only=True
+        )
+
+
 def utc_timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
@@ -98,9 +119,7 @@ class TorchSlotClassifier(SlotClassifier):
         if not self.checkpoint_path.is_file():
             raise FileNotFoundError(f"Slot classifier checkpoint not found: {self.checkpoint_path}")
         self.device = device or ("mps" if torch.backends.mps.is_available() else "cpu")
-        checkpoint = torch.load(
-            self.checkpoint_path, map_location="cpu", weights_only=True
-        )
+        checkpoint = load_slot_checkpoint(self.checkpoint_path)
         self.architecture = checkpoint["architecture"]
         self.class_names = checkpoint["class_names"]
         if self.class_names != ["VACANT", "OCCUPIED"]:

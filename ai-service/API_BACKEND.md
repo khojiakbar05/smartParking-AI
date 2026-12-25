@@ -1,10 +1,11 @@
 # SmartParking FastAPI backend
 
 The API starts the existing `parking_detection.run` pipeline once in a
-background thread. That runner loads YOLO once, opens the selected AVFoundation
-camera once, and publishes snapshots from the same filtered detections,
-polygon overlap logic, and temporal smoothing used by the standalone preview.
-The API path is headless; the standalone script still shows its OpenCV window.
+background thread. The runner opens the selected AVFoundation camera and uses
+the MobileNetV3-Small slot classifier with all saved slot polygons as the
+occupancy signal. Generic YOLO vehicle detections remain independent and do
+not determine slot state. The API path is headless; the standalone script
+still shows its OpenCV window.
 
 `camera_devices.py` holds an advisory process lock for the lifetime of an open
 camera handle. This prevents another API worker, standalone script, editor, or
@@ -56,13 +57,14 @@ heartbeat updates health timestamps and reported camera/pipeline status; it
 never updates or fabricates occupancy state. The `ws-url` attribute must be
 set to the API's actual WebSocket URL.
 
-Legacy vehicle-overlap statuses do not have a calibrated occupancy
-probability, so their `confidence` is `null`. The response labels their source
-as `vehicle_overlap`; vehicle detector confidence is not misrepresented as
-slot confidence. Existing `UNKNOWN` rules for alignment uncertainty and
-threshold disagreement are retained. The current top-down/monitor imagery can
-still produce unstable vehicle detections, so API transport success is not a
-claim of accurate occupancy.
+Classifier confidence is the maximum VACANT/OCCUPIED model probability after
+the checkpoint confidence gate and temporal smoothing. Low confidence,
+conflicting observations, or camera/geometry aspect mismatch produce
+`UNKNOWN`. `VACANT` model outputs are published as `AVAILABLE`. The default
+checkpoint is `models/cnr_slot_classifier.pt`; set
+`SMARTPARKING_SLOT_CLASSIFIER` to select another compatible checkpoint. The
+default model was trained on CNR data, and no labeled target-camera set exists
+yet, so this integration makes no target-camera accuracy claim.
 
 CORS defaults to `http://localhost:3000` and `http://localhost:5173`. Override
 with `SMARTPARKING_CORS_ORIGINS` as a comma-separated list. When using

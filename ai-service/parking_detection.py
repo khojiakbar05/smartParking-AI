@@ -1,6 +1,7 @@
-"""Real-time YOLO11n parking occupancy detection."""
+"""Real-time MobileNet per-slot parking occupancy with independent YOLO boxes."""
 
 import argparse
+import os
 import threading
 import time
 from datetime import UTC, datetime
@@ -13,16 +14,14 @@ from ultralytics import YOLO
 
 from camera_devices import open_selected_camera
 from parking_logic import (
-    TemporalOccupancy,
     build_slot_masks,
     load_slots,
-    slot_vehicle_overlaps,
 )
 from slot_classifier import (
+    SlotPrediction,
     SlotStatus,
     SlotStatusSmoother,
     TorchSlotClassifier,
-    fuse_classifier_and_vehicle,
 )
 from slot_crops import crop_slots
 
@@ -30,6 +29,7 @@ from slot_crops import crop_slots
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "yolo11n.pt"
 SLOTS_PATH = BASE_DIR / "parking_slots.json"
+DEFAULT_SLOT_CLASSIFIER_PATH = BASE_DIR / "models" / "cnr_slot_classifier.pt"
 VEHICLE_CLASS_IDS = [2, 3, 5, 7]  # car, motorcycle, bus, truck (COCO)
 DETECTION_CONFIDENCE = 0.35
 DIAGNOSTIC_THRESHOLDS = (0.05, 0.10, 0.15, 0.25)
@@ -124,6 +124,12 @@ def resize_for_processing(frame):
     scale = MAX_PROCESSING_WIDTH / width
     target = (MAX_PROCESSING_WIDTH, max(1, round(height * scale)))
     return cv2.resize(frame, target, interpolation=cv2.INTER_AREA)
+
+
+def configured_slot_classifier_path(value=None):
+    """Resolve the production classifier from an override or app-local default."""
+    configured = value or os.environ.get("SMARTPARKING_SLOT_CLASSIFIER")
+    return Path(configured).expanduser() if configured else DEFAULT_SLOT_CLASSIFIER_PATH
 
 
 def extract_detections(result):
@@ -358,7 +364,7 @@ def log_raw_and_vehicle_debug(now, last_log, raw_detections,
 
 def annotate_slot_classifications(frame, slot_masks, statuses, detections,
                                   names, fps):
-    """Visualize the opt-in slot classifier path with explicit UNKNOWN slots."""
+    """Visualize per-slot classification with explicit UNKNOWN slots."""
     colors = {
         SlotStatus.VACANT: (0, 220, 0),
         SlotStatus.OCCUPIED: (0, 0, 255),
@@ -377,7 +383,9 @@ def annotate_slot_classifications(frame, slot_masks, statuses, detections,
         cv2.polylines(frame, [slot.points], True, color, 3, cv2.LINE_AA)
         cv2.putText(
             frame,
-            f"{slot.slot_id} {prediction.status.value} {prediction.confidence:.0%}",
+            f"{slot.slot_id} "
+            f"{'AVAILABLE' if prediction.status == SlotStatus.VACANT else prediction.status.value} "
+            f"{prediction.confidence:.0%}",
             tuple(center), cv2.FONT_HERSHEY_SIMPLEX, 0.48, color, 2, cv2.LINE_AA,
         )
 
@@ -399,7 +407,7 @@ def annotate_slot_classifications(frame, slot_masks, statuses, detections,
         f"Vehicles (independent YOLO): {len(boxes)}",
         (
             f"Total: {len(slot_masks)}  Occupied: {counts[SlotStatus.OCCUPIED]}  "
-            f"Available/Vacant: {counts[SlotStatus.VACANT]}"
+        f"Available: {counts[SlotStatus.VACANT]}"
         ),
         f"Uncertain/Unknown: {counts[SlotStatus.UNKNOWN]}",
         f"FPS: {fps:.1f}",
@@ -569,14 +577,13 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
         verify_model_weights(model)
         if diagnose_yolo:
             return run_yolo_diagnostics(model, device)
-        slot_classifier = None
-        if slot_classifier_path is not None:
-            slot_classifier = TorchSlotClassifier(slot_classifier_path, device=device)
-            print(
-                f"Per-slot classifier loaded: {slot_classifier.checkpoint_path.name} "
-                f"({slot_classifier.architecture}, {device}, "
-                f"threshold={slot_classifier.confidence_threshold:.0%})"
-            )
+        slot_classifier_path = configured_slot_classifier_path(slot_classifier_path)
+        slot_classifier = TorchSlotClassifier(slot_classifier_path, device=device)
+        print(
+            f"Per-slot classifier loaded: {slot_classifier.checkpoint_path.name} "
+            f"({slot_classifier.architecture}, {device}, "
+            f"threshold={slot_classifier.confidence_threshold:.0%})"
+        )
         try:
             camera = open_selected_camera()
         except RuntimeError as exc:
@@ -589,7 +596,7 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
         notify_state("running")
         print("Parking occupancy ishga tushdi." +
               (" Chiqish uchun Q bosing." if preview else ""))
-        print(f"Slotlar: {len(slots)} | overlap threshold: {SLOT_OVERLAP_THRESHOLD:.0%} | "
+        print(f"Slotlar: {len(slots)} | "
               f"smoothing: {SMOOTHING_OCCUPIED_VOTES}/{SMOOTHING_WINDOW} kadr")
         print("COCO vehicle IDs: " + ", ".join(
             f"{class_id}={model.names[class_id]}" for class_id in VEHICLE_CLASS_IDS
@@ -597,7 +604,6 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
 
         last_sequence = 0
         slot_masks = None
-        smoother = None
         status_smoother = None
         previous_time = time.perf_counter()
         last_debug_log = 0.0
@@ -646,17 +652,11 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
                     (source_width, source_height),
                     (frame_width, frame_height),
                 )
-                smoother = TemporalOccupancy(
+                status_smoother = SlotStatusSmoother(
                     [slot.slot_id for slot in slot_masks],
                     window_size=SMOOTHING_WINDOW,
-                    occupied_votes=SMOOTHING_OCCUPIED_VOTES,
+                    required_votes=SMOOTHING_OCCUPIED_VOTES,
                 )
-                if slot_classifier is not None:
-                    status_smoother = SlotStatusSmoother(
-                        [slot.slot_id for slot in slot_masks],
-                        window_size=SMOOTHING_WINDOW,
-                        required_votes=SMOOTHING_OCCUPIED_VOTES,
-                    )
 
             try:
                 result = model.predict(
@@ -683,32 +683,18 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
 
             raw_detections = extract_detections(result)
             detections = filter_detections(raw_detections, VEHICLE_CLASS_IDS)
-            vehicle_slot_overlaps = slot_vehicle_overlaps(slot_masks, detections[0])
             ratios = {slot.slot_id: 0.0 for slot in slot_masks}
-            for overlap in vehicle_slot_overlaps:
-                slot_id = overlap["slot_id"]
-                ratios[slot_id] = max(ratios[slot_id], overlap["ratio"])
-            if slot_classifier is not None:
-                crops = crop_slots(frame, slot_masks, perspective=True)
-                classifier_predictions = slot_classifier.classify_batch(crops)
-                evidence_by_slot = {slot.slot_id: [] for slot in slot_masks}
-                for overlap in vehicle_slot_overlaps:
-                    vehicle_index = overlap["vehicle_index"]
-                    evidence_by_slot[overlap["slot_id"]].append({
-                        "confidence": float(detections[1][vehicle_index]),
-                        "ratio": float(overlap["ratio"]),
-                    })
-                fused_predictions = {
-                    slot.slot_id: fuse_classifier_and_vehicle(
-                        classifier_predictions[slot.slot_id],
-                        evidence_by_slot[slot.slot_id],
-                        min_overlap_ratio=SLOT_OVERLAP_THRESHOLD,
+            crops = crop_slots(frame, slot_masks, perspective=True)
+            classifier_predictions = slot_classifier.classify_batch(crops)
+            if alignment_warning:
+                timestamp = datetime.now(UTC).isoformat(timespec="milliseconds")
+                classifier_predictions = {
+                    slot.slot_id: SlotPrediction(
+                        slot.slot_id, SlotStatus.UNKNOWN, 0.0, timestamp
                     )
                     for slot in slot_masks
                 }
-                states = status_smoother.update(fused_predictions)
-            else:
-                states = smoother.update(ratios, SLOT_OVERLAP_THRESHOLD)
+            states = status_smoother.update(classifier_predictions)
 
             now = time.perf_counter()
             instant_fps = 1.0 / max(now - previous_time, 1e-6)
@@ -719,54 +705,29 @@ def run(diagnose_yolo=False, slot_classifier_path=None, *, stop_event=None,
                 try:
                     on_update(build_api_status(
                         slot_masks, states, ratios, detections,
-                        alignment_warning, classifier_enabled=slot_classifier is not None,
+                        alignment_warning, classifier_enabled=True,
                     ))
                 except Exception as callback_error:  # noqa: BLE001 - callbacks are external boundaries.
                     print(f"API status callback xatosi: {callback_error}")
 
             # Always create the annotated frame, even in API/headless mode.
-            if slot_classifier is not None:
-                display = annotate_slot_classifications(
-                    frame, slot_masks, states, detections, model.names, fps
-                )
+            display = annotate_slot_classifications(
+                frame, slot_masks, states, detections, model.names, fps
+            )
 
-                if preview and DEBUG_MODE and now - last_debug_log >= DEBUG_LOG_INTERVAL_SECONDS:
-                    summary = {
-                        slot_id: {
-                            "status": item.status.value,
-                            "confidence": round(item.confidence, 3),
-                            "timestamp": item.timestamp,
-                        }
-                        for slot_id, item in states.items()
+            if preview and DEBUG_MODE and now - last_debug_log >= DEBUG_LOG_INTERVAL_SECONDS:
+                summary = {
+                    slot_id: {
+                        "status": ("AVAILABLE" if item.status == SlotStatus.VACANT
+                                   else item.status.value),
+                        "confidence": round(item.confidence, 3),
+                        "timestamp": item.timestamp,
                     }
-                    print(f"Slot classifier results: {summary}")
-                    print(f"YOLO vehicles (independent): {len(detections[0])}")
-                    last_debug_log = now
-
-            else:
-                display = annotate_frame(
-                    frame,
-                    slot_masks,
-                    states,
-                    ratios,
-                    detections,
-                    model.names,
-                    fps,
-                    alignment_warning=alignment_warning,
-                )
-
-                if preview:
-                    last_debug_log = log_raw_and_vehicle_debug(
-                        now,
-                        last_debug_log,
-                        raw_detections,
-                        detections,
-                        model.names,
-                        vehicle_slot_overlaps,
-                        ratios,
-                        states,
-                        alignment_warning,
-                    )
+                    for slot_id, item in states.items()
+                }
+                print(f"Slot classifier results: {summary}")
+                print(f"YOLO vehicles (independent): {len(detections[0])}")
+                last_debug_log = now
 
             # Publish the processed frame to the API.
             if on_frame is not None:
@@ -813,9 +774,10 @@ if __name__ == "__main__":
         help="Capture one selected-camera frame and compare raw YOLO outputs.",
     )
     parser.add_argument(
-        "--slot-classifier", type=Path, default=None,
-        help="Enable per-slot classification with this trained checkpoint; "
-             "without it the existing YOLO occupancy path remains active.",
+        "--slot-classifier", type=Path,
+        default=configured_slot_classifier_path(),
+        help="Per-slot MobileNet checkpoint (default: CNR checkpoint or "
+             "SMARTPARKING_SLOT_CLASSIFIER).",
     )
     arguments = parser.parse_args()
     raise SystemExit(run(

@@ -41,7 +41,8 @@ def _existing_samples(dataset_dir):
     return known
 
 
-def _save_sample(crop, label, dataset_dir, slot_id, frame_size, known):
+def _save_sample(crop, label, dataset_dir, slot_id, frame_size, known,
+                 session_id="manual-session"):
     encoded_ok, encoded = cv2.imencode(
         ".jpg", crop.image, [cv2.IMWRITE_JPEG_QUALITY, 95]
     )
@@ -89,6 +90,7 @@ def _save_sample(crop, label, dataset_dir, slot_id, frame_size, known):
         "path": str(target.relative_to(dataset_dir)),
         "slot_id": slot_id,
         "label": label.upper(),
+        "session_id": session_id,
         "sha256_crop": sample_hash,
         "frame_width": int(frame_size[0]),
         "frame_height": int(frame_size[1]),
@@ -116,6 +118,7 @@ def main():
     args = parser.parse_args()
     source_width, source_height, slot_defs = load_slots(args.slots)
     known = _existing_samples(args.dataset_dir)
+    session_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
     camera = None
     try:
         camera = open_selected_camera()
@@ -162,7 +165,7 @@ def main():
             if key in LABEL_KEYS:
                 _save_sample(
                     current, LABEL_KEYS[key], args.dataset_dir,
-                    current.slot_id, frame_size, known,
+                    current.slot_id, frame_size, known, session_id,
                 )
             elif key in (ord("n"), ord("."), 83):
                 selected = (selected + 1) % len(crops)

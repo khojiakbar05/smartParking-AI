@@ -364,8 +364,8 @@ def main():
                 "image_size": args.image_size,
                 "confidence_threshold": 0.75,
                 "state_dict": best_state,
-                "validation_accuracy": val_metrics["accuracy"],
-                "validation_macro_f1": best_macro_f1,
+                "validation_accuracy": float(val_metrics["accuracy"]),
+                "validation_macro_f1": float(best_macro_f1),
                 "seed": args.seed,
             }, args.output)
 
