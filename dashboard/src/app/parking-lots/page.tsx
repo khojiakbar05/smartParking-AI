@@ -1,106 +1,215 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
   MapPin,
   ParkingSquare,
   CarFront,
   CircleParking,
-  ArrowUpRight,
   SlidersHorizontal,
   Clock3,
   Building2,
+  Activity,
 } from "lucide-react";
+
 import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
 
-type ParkingLot = {
-  id: number;
-  name: string;
-  address: string;
-  city: string;
-  capacity: number;
-  occupied: number;
-  available: number;
-  status: "Operational" | "Maintenance";
-  updated: string;
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8001"
+).replace(/\/+$/, "");
+
+type Slot = {
+  slot_id: string;
+  status: "AVAILABLE" | "OCCUPIED" | "UNKNOWN" | string;
+  confidence: number | null;
 };
 
-const demoLots: ParkingLot[] = [
-  {
-    id: 1,
-    name: "Seoul Central Parking",
-    address: "Jung-gu, Seoul",
-    city: "Seoul",
-    capacity: 120,
-    occupied: 84,
-    available: 36,
-    status: "Operational",
-    updated: "Demo data",
-  },
-  {
-    id: 2,
-    name: "Gangnam Smart Parking",
-    address: "Gangnam-gu, Seoul",
-    city: "Seoul",
-    capacity: 80,
-    occupied: 52,
-    available: 28,
-    status: "Operational",
-    updated: "Demo data",
-  },
-  {
-    id: 3,
-    name: "Gwangju University Parking",
-    address: "Nam-gu, Gwangju",
-    city: "Gwangju",
-    capacity: 60,
-    occupied: 0,
-    available: 0,
-    status: "Maintenance",
-    updated: "Demo data",
-  },
-];
+type Health = {
+  pipeline_status: string;
+  camera_status: string;
+  ready: boolean;
+  frame_ready: boolean;
+  error: string | null;
+};
+
+type ParkingData = {
+  timestamp: string | null;
+  total_slots: number;
+  available_slots: number;
+  occupied_slots: number;
+  unknown_slots: number;
+  slots: Slot[];
+  status_source?: string;
+};
 
 type Filter = "All" | "Operational" | "Maintenance";
 
+function getCounts(slots: Slot[]) {
+  return {
+    total_slots: slots.length,
+    available_slots: slots.filter(
+      (slot) => slot.status === "AVAILABLE"
+    ).length,
+    occupied_slots: slots.filter(
+      (slot) => slot.status === "OCCUPIED"
+    ).length,
+    unknown_slots: slots.filter(
+      (slot) => slot.status === "UNKNOWN"
+    ).length,
+  };
+}
+
 export default function ParkingLotsPage() {
+  const [parking, setParking] = useState<ParkingData | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
-  const [selectedLot, setSelectedLot] = useState<number | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const filteredLots = useMemo(() => {
+  const loadData = useCallback(async () => {
+    try {
+      const [healthResponse, statusResponse] = await Promise.all([
+        fetch(`${API_URL}/api/health`, { cache: "no-store" }),
+        fetch(`${API_URL}/api/parking/status`, { cache: "no-store" }),
+      ]);
+
+      if (!healthResponse.ok) {
+        throw new Error("Backend health check failed");
+      }
+
+      const healthData: Health = await healthResponse.json();
+      setHealth(healthData);
+
+      let data: ParkingData;
+
+      if (statusResponse.ok) {
+        const responseData = await statusResponse.json();
+        const slots: Slot[] = responseData.slots ?? [];
+        const counts = getCounts(slots);
+        const summary = responseData.summary ?? {};
+
+        data = {
+          timestamp: responseData.timestamp ?? null,
+          total_slots: summary.total_slots ?? counts.total_slots,
+          available_slots:
+            summary.available_slots ?? counts.available_slots,
+          occupied_slots:
+            summary.occupied_slots ?? counts.occupied_slots,
+          unknown_slots:
+            summary.unknown_slots ?? counts.unknown_slots,
+          slots,
+          status_source: responseData.status_source,
+        };
+      } else {
+        const fallbackResponse = await fetch(
+          `${API_URL}/api/parking/slots`,
+          { cache: "no-store" }
+        );
+
+        if (!fallbackResponse.ok) {
+          throw new Error("Parking data unavailable");
+        }
+
+        const fallbackData = await fallbackResponse.json();
+        const slots: Slot[] = fallbackData.slots ?? [];
+
+        data = {
+          ...getCounts(slots),
+          timestamp: fallbackData.timestamp ?? null,
+          slots,
+        };
+      }
+
+      setParking(data);
+      setLastUpdated(
+        data.timestamp ?? new Date().toISOString()
+      );
+      setError(null);
+    } catch (err) {
+      console.error("Parking Lots update failed:", err);
+      setError(
+        err instanceof Error ? err.message : "Connection failed"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const initialTimeout = window.setTimeout(() => {
+      void loadData();
+    }, 0);
+
+    const interval = window.setInterval(() => {
+      void loadData();
+    }, 2500);
+
+    return () => {
+      window.clearTimeout(initialTimeout);
+      window.clearInterval(interval);
+    };
+  }, [loadData]);
+
+  const operational = health?.pipeline_status === "running";
+  const cameraOnline = health?.camera_status === "connected";
+
+  const filteredSlots = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return demoLots.filter((lot) => {
-      const matchesSearch =
-        !query ||
-        lot.name.toLowerCase().includes(query) ||
-        lot.address.toLowerCase().includes(query) ||
-        lot.city.toLowerCase().includes(query);
+    return (parking?.slots ?? []).filter((slot) => {
+      const matchesSearch = slot.slot_id
+        .toLowerCase()
+        .includes(query);
 
       const matchesFilter =
-        filter === "All" || lot.status === filter;
+        filter === "All" ||
+        (filter === "Operational" &&
+          slot.status !== "UNKNOWN") ||
+        (filter === "Maintenance" &&
+          slot.status === "UNKNOWN");
 
       return matchesSearch && matchesFilter;
     });
-  }, [search, filter]);
+  }, [parking, search, filter]);
 
-  const totalCapacity = demoLots.reduce(
-    (sum, lot) => sum + lot.capacity,
-    0,
-  );
+  const utilization =
+    parking && parking.total_slots > 0
+      ? Math.round(
+          (parking.occupied_slots / parking.total_slots) * 100
+        )
+      : 0;
 
-  const operationalCount = demoLots.filter(
-    (lot) => lot.status === "Operational",
-  ).length;
-
-  const totalOccupied = demoLots.reduce(
-    (sum, lot) => sum + lot.occupied,
-    0,
-  );
+  const stats = [
+    {
+      title: "Total Parking Slots",
+      value: parking?.total_slots ?? "—",
+      icon: ParkingSquare,
+      color: "blue",
+    },
+    {
+      title: "Available",
+      value: parking?.available_slots ?? "—",
+      icon: CircleParking,
+      color: "green",
+    },
+    {
+      title: "Occupied",
+      value: parking?.occupied_slots ?? "—",
+      icon: CarFront,
+      color: "orange",
+    },
+    {
+      title: "Unknown",
+      value: parking?.unknown_slots ?? "—",
+      icon: Activity,
+      color: "purple",
+    },
+  ];
 
   return (
     <div className="dashboard-shell">
@@ -116,98 +225,216 @@ export default function ParkingLotsPage() {
                 <Building2 size={15} />
                 PARKING MANAGEMENT
               </div>
+
               <h2>Parking Lots</h2>
+
               <p>
-                Explore and monitor your registered parking locations.
+                Monitor your AI-powered parking infrastructure
+                in real time.
               </p>
             </div>
 
-            <span className="demo-label">
-              DEMO DATA
+            <span
+              className={`parking-lot-status ${
+                operational ? "operational" : "maintenance"
+              }`}
+            >
+              <span />
+              {operational ? "Operational" : "Offline"}
             </span>
           </section>
 
+          {error && (
+            <div className="parking-empty-state">
+              <Activity size={25} />
+              <strong>Backend connection unavailable</strong>
+              <span>{error}</span>
+              <button type="button" onClick={() => void loadData()}>
+                Retry connection
+              </button>
+            </div>
+          )}
+
           <section className="parking-lot-stats">
-            <article className="parking-lot-stat">
-              <div className="parking-lot-stat-icon blue">
-                <ParkingSquare size={21} />
-              </div>
-              <div>
-                <span>Total demo capacity</span>
-                <strong>{totalCapacity}</strong>
-              </div>
-            </article>
+            {stats.map(({ title, value, icon: Icon, color }) => (
+              <article className="parking-lot-stat" key={title}>
+                <div className={`parking-lot-stat-icon ${color}`}>
+                  <Icon size={21} />
+                </div>
 
-            <article className="parking-lot-stat">
-              <div className="parking-lot-stat-icon green">
-                <CircleParking size={21} />
-              </div>
-              <div>
-                <span>Operational locations</span>
-                <strong>{operationalCount}</strong>
-              </div>
-            </article>
-
-            <article className="parking-lot-stat">
-              <div className="parking-lot-stat-icon orange">
-                <CarFront size={21} />
-              </div>
-              <div>
-                <span>Demo occupied spaces</span>
-                <strong>{totalOccupied}</strong>
-              </div>
-            </article>
-          </section>
-
-          <section className="parking-lots-toolbar">
-            <div className="parking-lots-search">
-              <Search size={18} />
-              <input
-                type="search"
-                placeholder="Search parking locations..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                aria-label="Search parking locations"
-              />
-            </div>
-
-            <div className="parking-lots-filters">
-              <SlidersHorizontal size={17} />
-              {(["All", "Operational", "Maintenance"] as Filter[]).map(
-                (item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    className={`parking-filter${filter === item ? " active" : ""}`}
-                    onClick={() => setFilter(item)}
-                    aria-pressed={filter === item}
-                  >
-                    {item}
-                  </button>
-                ),
-              )}
-            </div>
+                <div>
+                  <span>{title}</span>
+                  <strong>{value}</strong>
+                </div>
+              </article>
+            ))}
           </section>
 
           <section className="parking-lots-results">
             <div className="parking-lots-results-heading">
               <div>
-                <h3>Registered Locations</h3>
+                <h3>Connected Parking Location</h3>
                 <p>
-                  {filteredLots.length} of {demoLots.length} demo locations
+                  {parking
+                    ? `${parking.total_slots} AI-configured parking spaces`
+                    : "Waiting for live parking data"}
                 </p>
               </div>
+
               <span className="demo-source-note">
                 <span />
-                Sample data only
+                LIVE API
               </span>
             </div>
 
-            {filteredLots.length === 0 ? (
+            <article className="parking-lot-card">
+              <div className="parking-lot-card-top">
+                <div className="parking-lot-icon">
+                  <ParkingSquare size={23} />
+                </div>
+
+                <span
+                  className={`parking-lot-status ${
+                    operational ? "operational" : "maintenance"
+                  }`}
+                >
+                  <span />
+                  {operational ? "Operational" : "Maintenance"}
+                </span>
+              </div>
+
+              <div className="parking-lot-title">
+                <h3>AI Connected Parking Area</h3>
+                <p>
+                  <MapPin size={14} />
+                  Configured camera location
+                </p>
+              </div>
+
+              <div className="parking-lot-capacity">
+                <div>
+                  <span>Parking capacity</span>
+                  <strong>
+                    {parking?.total_slots ?? "—"} spaces
+                  </strong>
+                </div>
+
+                <span className="demo-label small">LIVE</span>
+              </div>
+
+              <div className="parking-lot-progress">
+                <div className="parking-lot-progress-track">
+                  <span
+                    style={{ width: `${utilization}%` }}
+                  />
+                </div>
+
+                <span>{utilization}% occupied</span>
+              </div>
+
+              <div className="parking-lot-card-stats">
+                <div>
+                  <span className="legend-dot occupied" />
+                  <span>Occupied</span>
+                  <strong>{parking?.occupied_slots ?? "—"}</strong>
+                </div>
+
+                <div>
+                  <span className="legend-dot available" />
+                  <span>Available</span>
+                  <strong>{parking?.available_slots ?? "—"}</strong>
+                </div>
+              </div>
+
+              <div className="parking-lot-details">
+                <div>
+                  <span>AI Pipeline</span>
+                  <strong>{health?.pipeline_status ?? "Checking"}</strong>
+                </div>
+
+                <div>
+                  <span>Camera</span>
+                  <strong>
+                    {health?.camera_status ?? "Checking"}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Data source</span>
+                  <strong>{parking?.status_source ?? "Live API"}</strong>
+                </div>
+              </div>
+
+              <div className="parking-lot-card-footer">
+                <span>
+                  <Clock3 size={13} />
+                  {lastUpdated
+                    ? new Date(lastUpdated).toLocaleTimeString()
+                    : "Waiting for update"}
+                </span>
+
+                <span>
+                  <Activity size={14} />
+                  Auto refresh: 2.5s
+                </span>
+              </div>
+            </article>
+          </section>
+
+          <section className="parking-lots-results">
+            <div className="parking-lots-results-heading">
+              <div>
+                <h3>Individual Parking Slots</h3>
+                <p>
+                  {filteredSlots.length} of {parking?.total_slots ?? 0} slots
+                </p>
+              </div>
+            </div>
+
+            <div className="parking-lots-toolbar">
+              <div className="parking-lots-search">
+                <Search size={18} />
+                <input
+                  type="search"
+                  placeholder="Search slot ID..."
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  aria-label="Search parking slots"
+                />
+              </div>
+
+              <div className="parking-lots-filters">
+                <SlidersHorizontal size={17} />
+
+                {(
+                  ["All", "Operational", "Maintenance"] as Filter[]
+                ).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    className={`parking-filter${
+                      filter === item ? " active" : ""
+                    }`}
+                    onClick={() => setFilter(item)}
+                    aria-pressed={filter === item}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {loading && !parking ? (
+              <div className="parking-empty-state">
+                <Activity size={28} />
+                <strong>Connecting to AI pipeline</strong>
+                <span>Loading parking slot information...</span>
+              </div>
+            ) : filteredSlots.length === 0 ? (
               <div className="parking-lots-empty">
                 <Search size={28} />
-                <strong>No parking locations found</strong>
-                <span>Try another name, city, or status filter.</span>
+                <strong>No parking slots found</strong>
+                <span>Try another search or filter.</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -219,118 +446,29 @@ export default function ParkingLotsPage() {
                 </button>
               </div>
             ) : (
-              <div className="parking-lots-grid">
-                {filteredLots.map((lot) => {
-                  const utilization =
-                    lot.capacity > 0
-                      ? Math.round((lot.occupied / lot.capacity) * 100)
-                      : 0;
-
-                  const isSelected = selectedLot === lot.id;
-
-                  return (
-                    <article className="parking-lot-card" key={lot.id}>
-                      <div className="parking-lot-card-top">
-                        <div className="parking-lot-icon">
-                          <ParkingSquare size={23} />
-                        </div>
-                        <span
-                          className={`parking-lot-status ${
-                            lot.status === "Operational"
-                              ? "operational"
-                              : "maintenance"
-                          }`}
-                        >
-                          <span />
-                          {lot.status}
-                        </span>
-                      </div>
-
-                      <div className="parking-lot-title">
-                        <h3>{lot.name}</h3>
-                        <p>
-                          <MapPin size={14} />
-                          {lot.address}
-                        </p>
-                      </div>
-
-                      <div className="parking-lot-capacity">
-                        <div>
-                          <span>Parking capacity</span>
-                          <strong>{lot.capacity} spaces</strong>
-                        </div>
-                        <span className="demo-label small">DEMO</span>
-                      </div>
-
-                      <div className="parking-lot-progress">
-                        <div className="parking-lot-progress-track">
-                          <span
-                            style={{ width: `${utilization}%` }}
-                          />
-                        </div>
-                        <span>{utilization}% occupied</span>
-                      </div>
-
-                      <div className="parking-lot-card-stats">
-                        <div>
-                          <span className="legend-dot occupied" />
-                          <span>Occupied</span>
-                          <strong>{lot.occupied}</strong>
-                        </div>
-                        <div>
-                          <span className="legend-dot available" />
-                          <span>Available</span>
-                          <strong>{lot.available}</strong>
-                        </div>
-                      </div>
-
-                      <div className="parking-lot-card-footer">
-                        <span>
-                          <Clock3 size={13} />
-                          {lot.updated}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSelectedLot(isSelected ? null : lot.id)
-                          }
-                          aria-expanded={isSelected}
-                        >
-                          {isSelected ? "Hide details" : "View details"}
-                          <ArrowUpRight size={15} />
-                        </button>
-                      </div>
-
-                      {isSelected && (
-                        <div className="parking-lot-details">
-                          <div>
-                            <span>Location</span>
-                            <strong>{lot.city}, South Korea</strong>
-                          </div>
-                          <div>
-                            <span>Location ID</span>
-                            <strong>DEMO-{String(lot.id).padStart(3, "0")}</strong>
-                          </div>
-                          <div>
-                            <span>Data source</span>
-                            <strong>Frontend sample data</strong>
-                          </div>
-                          <p>
-                            This location is a UI demonstration. It is not
-                            connected to the live AI camera pipeline.
-                          </p>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
+              <div className="parking-slots-grid">
+                {filteredSlots.map((slot) => (
+                  <div
+                    className={`parking-slot ${slot.status.toLowerCase()}`}
+                    key={slot.slot_id}
+                    title={`${slot.slot_id} · ${slot.status} · Confidence: ${
+                      slot.confidence == null
+                        ? "N/A"
+                        : `${(slot.confidence * 100).toFixed(1)}%`
+                    }`}
+                  >
+                    <CarFront size={20} />
+                    <strong>{slot.slot_id}</strong>
+                    <span>{slot.status}</span>
+                  </div>
+                ))}
               </div>
             )}
           </section>
 
           <footer className="dashboard-footer">
             <span>SmartParking AI</span>
-            <span>Demo parking locations · Not live AI data</span>
+            <span>Real-time AI parking management</span>
           </footer>
         </div>
       </main>
