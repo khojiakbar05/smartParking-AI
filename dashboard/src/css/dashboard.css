@@ -183,10 +183,13 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--panel-bg);
+  background: var(--bg-card);
   color: var(--text-primary);
+  transition:
+  border-color 160ms ease,
+  background 160ms ease;
 }
 
 .parking-slot strong {
