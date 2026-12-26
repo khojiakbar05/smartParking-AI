@@ -141,7 +141,7 @@ export default function ParkingLotsPage() {
   }, [loadData]);
 
   const operational = health?.pipeline_status === "running";
-  const cameraOnline = health?.camera_status === "connected";
+  // const cameraOnline = health?.camera_status === "connected";
 
   const filteredSlots = useMemo(() => {
     const query = search.trim().toLowerCase();
