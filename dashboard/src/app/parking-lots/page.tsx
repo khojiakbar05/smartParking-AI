@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -45,20 +44,14 @@ type ParkingData = {
   status_source?: string;
 };
 
-type Filter = "All" | "Operational" | "Maintenance";
+type Filter = "All" | "Available" | "Occupied" | "Unknown";
 
 function getCounts(slots: Slot[]) {
   return {
     total_slots: slots.length,
-    available_slots: slots.filter(
-      (slot) => slot.status === "AVAILABLE"
-    ).length,
-    occupied_slots: slots.filter(
-      (slot) => slot.status === "OCCUPIED"
-    ).length,
-    unknown_slots: slots.filter(
-      (slot) => slot.status === "UNKNOWN"
-    ).length,
+    available_slots: slots.filter((slot) => slot.status === "AVAILABLE").length,
+    occupied_slots: slots.filter((slot) => slot.status === "OCCUPIED").length,
+    unknown_slots: slots.filter((slot) => slot.status === "UNKNOWN").length,
   };
 }
 
@@ -96,20 +89,16 @@ export default function ParkingLotsPage() {
         data = {
           timestamp: responseData.timestamp ?? null,
           total_slots: summary.total_slots ?? counts.total_slots,
-          available_slots:
-            summary.available_slots ?? counts.available_slots,
-          occupied_slots:
-            summary.occupied_slots ?? counts.occupied_slots,
-          unknown_slots:
-            summary.unknown_slots ?? counts.unknown_slots,
+          available_slots: summary.available_slots ?? counts.available_slots,
+          occupied_slots: summary.occupied_slots ?? counts.occupied_slots,
+          unknown_slots: summary.unknown_slots ?? counts.unknown_slots,
           slots,
           status_source: responseData.status_source,
         };
       } else {
-        const fallbackResponse = await fetch(
-          `${API_URL}/api/parking/slots`,
-          { cache: "no-store" }
-        );
+        const fallbackResponse = await fetch(`${API_URL}/api/parking/slots`, {
+          cache: "no-store",
+        });
 
         if (!fallbackResponse.ok) {
           throw new Error("Parking data unavailable");
@@ -126,15 +115,11 @@ export default function ParkingLotsPage() {
       }
 
       setParking(data);
-      setLastUpdated(
-        data.timestamp ?? new Date().toISOString()
-      );
+      setLastUpdated(data.timestamp ?? new Date().toISOString());
       setError(null);
     } catch (err) {
       console.error("Parking Lots update failed:", err);
-      setError(
-        err instanceof Error ? err.message : "Connection failed"
-      );
+      setError(err instanceof Error ? err.message : "Connection failed");
     } finally {
       setLoading(false);
     }
@@ -162,16 +147,10 @@ export default function ParkingLotsPage() {
     const query = search.trim().toLowerCase();
 
     return (parking?.slots ?? []).filter((slot) => {
-      const matchesSearch = slot.slot_id
-        .toLowerCase()
-        .includes(query);
+      const matchesSearch = slot.slot_id.toLowerCase().includes(query);
 
       const matchesFilter =
-        filter === "All" ||
-        (filter === "Operational" &&
-          slot.status !== "UNKNOWN") ||
-        (filter === "Maintenance" &&
-          slot.status === "UNKNOWN");
+        filter === "All" || slot.status === filter.toUpperCase();
 
       return matchesSearch && matchesFilter;
     });
@@ -179,9 +158,7 @@ export default function ParkingLotsPage() {
 
   const utilization =
     parking && parking.total_slots > 0
-      ? Math.round(
-          (parking.occupied_slots / parking.total_slots) * 100
-        )
+      ? Math.round((parking.occupied_slots / parking.total_slots) * 100)
       : 0;
 
   const stats = [
@@ -229,8 +206,7 @@ export default function ParkingLotsPage() {
               <h2>Parking Lots</h2>
 
               <p>
-                Monitor your AI-powered parking infrastructure
-                in real time.
+                Monitor your AI-powered parking infrastructure in real time.
               </p>
             </div>
 
@@ -314,9 +290,7 @@ export default function ParkingLotsPage() {
               <div className="parking-lot-capacity">
                 <div>
                   <span>Parking capacity</span>
-                  <strong>
-                    {parking?.total_slots ?? "—"} spaces
-                  </strong>
+                  <strong>{parking?.total_slots ?? "—"} spaces</strong>
                 </div>
 
                 <span className="demo-label small">LIVE</span>
@@ -324,9 +298,7 @@ export default function ParkingLotsPage() {
 
               <div className="parking-lot-progress">
                 <div className="parking-lot-progress-track">
-                  <span
-                    style={{ width: `${utilization}%` }}
-                  />
+                  <span style={{ width: `${utilization}%` }} />
                 </div>
 
                 <span>{utilization}% occupied</span>
@@ -354,9 +326,7 @@ export default function ParkingLotsPage() {
 
                 <div>
                   <span>Camera</span>
-                  <strong>
-                    {health?.camera_status ?? "Checking"}
-                  </strong>
+                  <strong>{health?.camera_status ?? "Checking"}</strong>
                 </div>
 
                 <div>
@@ -406,21 +376,21 @@ export default function ParkingLotsPage() {
               <div className="parking-lots-filters">
                 <SlidersHorizontal size={17} />
 
-                {(
-                  ["All", "Operational", "Maintenance"] as Filter[]
-                ).map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    className={`parking-filter${
-                      filter === item ? " active" : ""
-                    }`}
-                    onClick={() => setFilter(item)}
-                    aria-pressed={filter === item}
-                  >
-                    {item}
-                  </button>
-                ))}
+                {(["All", "Operational", "Maintenance"] as Filter[]).map(
+                  (item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      className={`parking-filter${
+                        filter === item ? " active" : ""
+                      }`}
+                      onClick={() => setFilter(item)}
+                      aria-pressed={filter === item}
+                    >
+                      {item}
+                    </button>
+                  ),
+                )}
               </div>
             </div>
 

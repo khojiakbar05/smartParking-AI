@@ -188,8 +188,8 @@
   background: var(--bg-card);
   color: var(--text-primary);
   transition:
-  border-color 160ms ease,
-  background 160ms ease;
+    border-color 160ms ease,
+    background 160ms ease;
 }
 
 .parking-slot strong {
