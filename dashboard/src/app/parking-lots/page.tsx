@@ -376,7 +376,7 @@ export default function ParkingLotsPage() {
               <div className="parking-lots-filters">
                 <SlidersHorizontal size={17} />
 
-                {(["All", "Operational", "Maintenance"] as Filter[]).map(
+                {(["All", "Available", "Occupied", "Unknown"] as Filter[]).map(
                   (item) => (
                     <button
                       key={item}
