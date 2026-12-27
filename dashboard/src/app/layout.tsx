@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "../css/monitoring.css";
 import "../css/globals.css";
 import "../css/dashboard.css";
 import "../css/sidebar.css";

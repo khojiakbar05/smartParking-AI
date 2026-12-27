@@ -1,0 +1,490 @@
+.monitoring-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.monitoring-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.monitoring-heading h2 {
+  margin: 0;
+  color: #f1f5ff;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.monitoring-heading p {
+  margin: 7px 0 0;
+  color: #8795ad;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.monitoring-status,
+.monitoring-live-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.monitoring-status {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #101a2a;
+}
+
+.monitoring-status > span,
+.monitoring-live-label > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.monitoring-status.online,
+.monitoring-live-label {
+  color: #45d9a2;
+}
+
+.monitoring-status.offline {
+  color: #f0a45e;
+}
+
+.monitoring-live-label {
+  letter-spacing: .7px;
+}
+
+.monitoring-refresh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid #344968;
+  border-radius: 8px;
+  background: #172943;
+  color: #dce6f5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.monitoring-refresh-button:hover {
+  background: #203755;
+}
+
+.camera-monitor-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(260px, .8fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.camera-monitor-main {
+  min-width: 0;
+}
+
+.camera-info-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.camera-info-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid #243149;
+}
+
+.camera-info-item span {
+  color: #8795ad;
+  font-size: 11px;
+}
+
+.camera-info-item strong {
+  color: #dce7f8;
+  font-size: 11px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.monitoring-green {
+  color: #4ade80 !important;
+}
+
+.monitoring-red {
+  color: #fb923c !important;
+}
+
+.camera-error-message,
+.monitoring-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid #663b37;
+  border-radius: 8px;
+  background: #2b1b22;
+  color: #f0a09a;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.monitoring-error {
+  align-items: center;
+}
+
+.monitoring-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.monitoring-section-heading h3 {
+  margin: 0;
+  color: #edf2ff;
+  font-size: 15px;
+}
+
+.monitoring-section-heading p {
+  margin: 6px 0 0;
+  color: #8795ad;
+  font-size: 11px;
+}
+
+.camera-diagnostics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.camera-diagnostic-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.camera-diagnostic-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 7px;
+}
+
+.diagnostic-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.diagnostic-indicator.online {
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e80;
+}
+
+.diagnostic-indicator.offline {
+  background: #f97316;
+}
+
+.camera-diagnostic-card > span {
+  color: #8795ad;
+  font-size: 11px;
+}
+
+.camera-diagnostic-card > strong {
+  color: #edf2ff;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.camera-diagnostic-card > p {
+  margin: 0;
+  color: #71819b;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.camera-snapshot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.camera-snapshot-grid > div {
+  padding: 14px;
+  border: 1px solid #243149;
+  border-radius: 9px;
+  background: #0c1525;
+}
+
+.camera-snapshot-grid span,
+.camera-snapshot-grid strong {
+  display: block;
+}
+
+.camera-snapshot-grid span {
+  color: #8795ad;
+  font-size: 10px;
+}
+
+.camera-snapshot-grid strong {
+  margin-top: 7px;
+  color: #edf2ff;
+  font-size: 21px;
+}
+
+.analytics-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(280px, .9fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.analytics-chart-panel,
+.utilization-panel {
+  min-width: 0;
+}
+
+.analytics-donut-wrap {
+  position: relative;
+  display: grid;
+  min-height: 230px;
+  place-items: center;
+}
+
+.analytics-donut {
+  width: 220px;
+  height: 220px;
+}
+
+.analytics-donut-center {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.analytics-donut-center strong {
+  color: #f1f5ff;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.analytics-donut-center span {
+  color: #8795ad;
+  font-size: 10px;
+}
+
+.analytics-legend {
+  display: grid;
+  gap: 11px;
+  padding: 0 12px 12px;
+}
+
+.analytics-legend > div,
+.analytics-legend > div > span {
+  display: flex;
+  align-items: center;
+}
+
+.analytics-legend > div {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.analytics-legend > div > span {
+  gap: 9px;
+  color: #a7b5ca;
+  font-size: 11px;
+}
+
+.analytics-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.analytics-legend strong {
+  color: #edf2ff;
+  font-size: 12px;
+}
+
+.utilization-number {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 28px 0 20px;
+}
+
+.utilization-number strong {
+  color: #f1f5ff;
+  font-size: 38px;
+  letter-spacing: -1.5px;
+}
+
+.utilization-number span {
+  color: #8795ad;
+  font-size: 11px;
+}
+
+.utilization-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #26344b;
+}
+
+.utilization-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4f8df7, #a78bfa);
+  transition: width 250ms ease;
+}
+
+.utilization-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.utilization-breakdown > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.utilization-breakdown span {
+  color: #8795ad;
+  font-size: 10px;
+}
+
+.utilization-breakdown strong {
+  color: #edf2ff;
+  font-size: 19px;
+}
+
+.utilization-note {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid #243149;
+  color: #8795ad;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.analytics-unit-label {
+  color: #8795ad;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .8px;
+}
+
+.analytics-bar-chart {
+  width: 100%;
+  height: 290px;
+  margin-top: 18px;
+}
+
+.analytics-chart-footnote {
+  margin: 8px 0 0;
+  color: #71819b;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.analytics-update-panel {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.analytics-update-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 9px;
+  background: #1a3458;
+  color: #69a5ff;
+}
+
+.analytics-update-panel > div:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.analytics-update-panel strong {
+  color: #e5ecf8;
+  font-size: 11px;
+}
+
+.analytics-update-panel span,
+.analytics-update-source {
+  color: #8795ad;
+  font-size: 10px;
+}
+
+.analytics-update-source {
+  margin-left: auto;
+  text-align: right;
+}
+
+@media (max-width: 1050px) {
+  .camera-monitor-grid,
+  .analytics-overview-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 850px) {
+  .camera-diagnostics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 650px) {
+  .monitoring-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .camera-snapshot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .analytics-update-panel {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .analytics-update-source {
+    width: 100%;
+    margin-left: 51px;
+    text-align: left;
+  }
+}
