@@ -316,7 +316,7 @@ export default function ParkingLotsPage() {
                   }`}
                 >
                   <span />
-                  {operational ? "Operational" : "Maintenance"}
+                  {operational ? "Operational" : "Offline"}
                 </span>
               </div>
 
