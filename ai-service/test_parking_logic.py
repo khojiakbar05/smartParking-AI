@@ -84,6 +84,132 @@ class ParkingLogicTests(unittest.TestCase):
             path.write_text(data, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "kadr chegarasidan tashqarida"):
                 load_slots(path)
+                
+    
+    def test_missing_json_file_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "o'qib bo'lmadi"):
+            load_slots("/tmp/nonexistent_parking_slots.json")
+
+    def test_invalid_json_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "slots.json"
+            path.write_text("{invalid json", encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "o'qib bo'lmadi"):
+                load_slots(path)
+
+    def test_non_finite_coordinates_are_rejected(self):
+        data = (
+            '{"frame_width":100,"frame_height":100,"slots":['
+            '{"id":"P01","points":'
+            '[[10,10],[50,10],[50,50],[NaN,50]]}]}'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "slots.json"
+            path.write_text(data, encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "son bo'lishi"):
+                load_slots(path)
+
+    def test_duplicate_slot_ids_are_rejected(self):
+        data = (
+            '{"frame_width":100,"frame_height":100,"slots":['
+            '{"id":"P01","points":[[10,10],[50,10],[50,50]]},'
+            '{"id":"P01","points":[[20,20],[60,20],[60,60]]}]}'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "slots.json"
+            path.write_text(data, encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "Slot ID takrorlangan"):
+                load_slots(path)
+
+    def test_polygon_with_less_than_three_points_is_rejected(self):
+        data = (
+            '{"frame_width":100,"frame_height":100,"slots":['
+            '{"id":"P01","points":[[10,10],[50,50]]}]}'
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "slots.json"
+            path.write_text(data, encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "kamida 3 ta"):
+                load_slots(path)
+
+    def test_empty_slots_list_is_rejected(self):
+        data = '{"frame_width":100,"frame_height":100,"slots":[]}'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "slots.json"
+            path.write_text(data, encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "kamida bitta slot"):
+                load_slots(path)
+
+    def test_zero_frame_dimensions_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "musbat"):
+            build_slot_masks(self.slots, (100, 100), (0, 100))
+
+    def test_multiple_vehicles_use_maximum_overlap_ratio(self):
+        ratios = slot_overlap_ratios(
+            self.masks,
+            [
+                [10, 10, 20, 50],
+                [10, 10, 50, 50],
+            ],
+        )
+        self.assertEqual(ratios["P01"], 1.0)
+
+    def test_one_vehicle_can_overlap_multiple_slots(self):
+        slots = [
+            ("P01", np.array([
+                [10, 10], [30, 10], [30, 50], [10, 50]
+            ], dtype=np.float32)),
+            ("P02", np.array([
+                [40, 10], [60, 10], [60, 50], [40, 50]
+            ], dtype=np.float32)),
+        ]
+        masks = build_slot_masks(slots, (100, 100), (100, 100))
+
+        overlaps = slot_vehicle_overlaps(masks, [[20, 10, 50, 50]])
+
+        self.assertEqual(
+            {item["slot_id"] for item in overlaps},
+            {"P01", "P02"},
+        )
+
+    def test_overlap_threshold_is_inclusive(self):
+        smoother = TemporalOccupancy(
+            ["P01"], window_size=1, occupied_votes=1
+        )
+
+        result = smoother.update({"P01": 0.20}, 0.20)
+
+        self.assertTrue(result["P01"])
+
+    def test_missing_slot_ratio_defaults_to_zero(self):
+        smoother = TemporalOccupancy(
+            ["P01"], window_size=1, occupied_votes=1
+        )
+
+        result = smoother.update({}, 0.20)
+
+        self.assertFalse(result["P01"])
+
+    def test_invalid_temporal_configuration_is_rejected(self):
+        with self.assertRaises(ValueError):
+            TemporalOccupancy(["P01"], window_size=0)
+
+        with self.assertRaises(ValueError):
+            TemporalOccupancy(
+                ["P01"], window_size=5, occupied_votes=6
+            )
+
+    def test_empty_slot_masks_return_empty_overlaps(self):
+        self.assertEqual(slot_vehicle_overlaps([], [[10, 10, 30, 30]]), [])
+
+    def test_empty_slot_masks_return_empty_ratios(self):
+        self.assertEqual(slot_overlap_ratios([], [[10, 10, 30, 30]]), {})
+            
 
 
 if __name__ == "__main__":
