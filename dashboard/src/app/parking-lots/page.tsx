@@ -57,6 +57,7 @@ function getCounts(slots: Slot[]) {
 
 export default function ParkingLotsPage() {
   const [parking, setParking] = useState<ParkingData | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [health, setHealth] = useState<Health | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
@@ -64,11 +65,17 @@ export default function ParkingLotsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal: AbortSignal) => {
     try {
       const [healthResponse, statusResponse] = await Promise.all([
-        fetch(`${API_URL}/api/health`, { cache: "no-store" }),
-        fetch(`${API_URL}/api/parking/status`, { cache: "no-store" }),
+        fetch(`${API_URL}/api/health`, {
+          cache: "no-store",
+          signal,
+        }),
+        fetch(`${API_URL}/api/parking/status`, {
+          cache: "no-store",
+          signal,
+        }),
       ]);
 
       if (!healthResponse.ok) {
@@ -76,7 +83,6 @@ export default function ParkingLotsPage() {
       }
 
       const healthData: Health = await healthResponse.json();
-      setHealth(healthData);
 
       let data: ParkingData;
 
@@ -96,8 +102,10 @@ export default function ParkingLotsPage() {
           status_source: responseData.status_source,
         };
       } else {
+        // Fallback endpoint
         const fallbackResponse = await fetch(`${API_URL}/api/parking/slots`, {
           cache: "no-store",
+          signal,
         });
 
         if (!fallbackResponse.ok) {
@@ -114,31 +122,57 @@ export default function ParkingLotsPage() {
         };
       }
 
+      if (signal.aborted) return;
+
+      setHealth(healthData);
       setParking(data);
       setLastUpdated(data.timestamp ?? new Date().toISOString());
       setError(null);
     } catch (err) {
+      if (signal.aborted) return;
+
       console.error("Parking Lots update failed:", err);
+
+      setHealth(null);
       setError(err instanceof Error ? err.message : "Connection failed");
     } finally {
-      setLoading(false);
+      if (!signal.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    const initialTimeout = window.setTimeout(() => {
-      void loadData();
-    }, 0);
+    let active = true;
+    let timeoutId: number | undefined;
+    let controller: AbortController | null = null;
 
-    const interval = window.setInterval(() => {
-      void loadData();
-    }, 2500);
+    const poll = async () => {
+      if (!active) return;
+
+      controller = new AbortController();
+
+      await loadData(controller.signal);
+
+      if (active) {
+        timeoutId = window.setTimeout(() => {
+          void poll();
+        }, 2500);
+      }
+    };
+
+    void poll();
 
     return () => {
-      window.clearTimeout(initialTimeout);
-      window.clearInterval(interval);
+      active = false;
+
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+
+      controller?.abort();
     };
-  }, [loadData]);
+  }, [loadData, refreshKey]);
 
   const operational = health?.pipeline_status === "running";
   // const cameraOnline = health?.camera_status === "connected";
