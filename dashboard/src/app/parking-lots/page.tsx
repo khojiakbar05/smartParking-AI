@@ -259,7 +259,14 @@ export default function ParkingLotsPage() {
               <Activity size={25} />
               <strong>Backend connection unavailable</strong>
               <span>{error}</span>
-              <button type="button" onClick={() => void loadData()}>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setLoading(true);
+                  setRefreshKey((value) => value + 1);
+                }}
+              >
                 Retry connection
               </button>
             </div>
