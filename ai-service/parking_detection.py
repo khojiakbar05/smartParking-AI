@@ -169,7 +169,7 @@ def verify_model_weights(model):
     print(f"YOLO weights verified: detect task, {class_count} COCO classes.")
 
 
-def print_raw_detections(label, detections, names, labels):
+def print_raw_detections(label, detections, names):
     boxes, confidences, classes, _ = detections
     print(f"\n{label}: {len(boxes)}")
     for box, confidence, class_id in zip(boxes, confidences, classes):
@@ -192,7 +192,7 @@ def vehicle_class_counts(detections, names):
     return len(boxes), counts
 
 
-def detection_signature(detections):
+def detection_signature(detections, names):
     boxes, confidences, classes, _ = detections
     signatures = []
     for box, confidence, class_id in zip(boxes, confidences, classes):
