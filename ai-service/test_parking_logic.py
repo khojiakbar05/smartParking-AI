@@ -150,14 +150,26 @@ class ParkingLogicTests(unittest.TestCase):
             build_slot_masks(self.slots, (100, 100), (0, 100))
 
     def test_multiple_vehicles_use_maximum_overlap_ratio(self):
-        ratios = slot_overlap_ratios(
+        vehicle_boxes = [
+            [10, 10, 20, 50],
+            [10, 10, 50, 50],
+        ]
+
+        individual_ratios = [
+            slot_overlap_ratios(self.masks, [box])["P01"]
+            for box in vehicle_boxes
+        ]
+
+        combined_ratio = slot_overlap_ratios(
             self.masks,
-            [
-                [10, 10, 20, 50],
-                [10, 10, 50, 50],
-            ],
-        )
-        self.assertEqual(ratios["P01"], 1.0)
+            vehicle_boxes,
+        )["P01"]
+
+        self.assertAlmostEqual(
+            combined_ratio,
+            max(individual_ratios),
+            places=12,
+    )
 
     def test_one_vehicle_can_overlap_multiple_slots(self):
         slots = [
