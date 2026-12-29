@@ -192,7 +192,7 @@ def vehicle_class_counts(detections, names):
     return len(boxes), counts
 
 
-def detection_signature(detections, names):
+def detection_signature(detections):
     boxes, confidences, classes, _ = detections
     signatures = []
     for box, confidence, class_id in zip(boxes, confidences, classes):
