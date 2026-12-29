@@ -1,5 +1,9 @@
 import threading
 
+import time
+
+import numpy as np
+
 from api.service import ParkingPipelineService
 
 
@@ -181,3 +185,14 @@ def test_unsubscribe_removes_subscriber():
     service.unsubscribe(subscriber)
 
     assert subscriber not in service._subscribers
+
+
+def test_stop_without_thread():
+    service = ParkingPipelineService()
+
+    service.stop()
+
+    status = service.status()
+
+    assert status["pipeline_status"] == "stopped"
+    assert status["camera_status"] == "disconnected"
