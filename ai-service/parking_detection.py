@@ -169,7 +169,7 @@ def verify_model_weights(model):
     print(f"YOLO weights verified: detect task, {class_count} COCO classes.")
 
 
-def print_raw_detections(label, detections, names):
+def print_raw_detections(label, detections, names, labels):
     boxes, confidences, classes, _ = detections
     print(f"\n{label}: {len(boxes)}")
     for box, confidence, class_id in zip(boxes, confidences, classes):
