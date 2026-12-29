@@ -196,3 +196,30 @@ def test_stop_without_thread():
 
     assert status["pipeline_status"] == "stopped"
     assert status["camera_status"] == "disconnected"
+
+
+def test_start_does_not_create_duplicate_threads():
+    started = threading.Event()
+    release = threading.Event()
+    calls = []
+
+    def runner(stop_event, **kwargs):
+        calls.append(1)
+        started.set()
+        release.wait(2)
+        return 0
+
+    service = ParkingPipelineService(runner=runner)
+
+    service.start()
+    assert started.wait(2)
+
+    original_thread = service._thread
+
+    service.start()
+
+    assert service._thread is original_thread
+    assert len(calls) == 1
+
+    release.set()
+    original_thread.join(timeout=2)
