@@ -253,3 +253,21 @@ def test_subscribe_returns_existing_snapshot():
     assert state == "stopped"
     assert error is None
     assert subscriber in service._subscribers    
+    
+    
+def test_pipeline_error_notifies_subscribers():
+    service = ParkingPipelineService()
+
+    subscriber, _, _, _ = service.subscribe()
+
+    service._set_state(
+        "error",
+        "Camera connection failed",
+    )
+
+    event = subscriber.get_nowait()
+
+    assert event["type"] == "pipeline_status"
+    assert event["success"] is False
+    assert event["status"] == "error"
+    assert event["error"] == "Camera connection failed"    
