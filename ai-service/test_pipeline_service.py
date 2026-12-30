@@ -304,3 +304,20 @@ def test_publish_frame_updates_sequence():
     assert jpeg.startswith(b"\xff\xd8")
     assert sequence == 1
     assert state == "stopped"    
+    
+def test_wait_for_frame_returns_none_on_timeout():
+    service = ParkingPipelineService()
+
+    started_at = time.monotonic()
+
+    frame, sequence, state = service.wait_for_frame(
+        last_sequence=0,
+        timeout=0.05,
+    )
+
+    elapsed = time.monotonic() - started_at
+
+    assert frame is None
+    assert sequence == 0
+    assert state == "stopped"
+    assert elapsed >= 0.04    
