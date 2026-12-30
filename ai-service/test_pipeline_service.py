@@ -415,3 +415,33 @@ def test_slot_order_does_not_change_signature():
         == ParkingPipelineService._signature(second)
     )
        
+       
+def test_confidence_jitter_does_not_change_signature():
+    first = {
+        "summary": {"VACANT": 1},
+        "slots": [
+            {
+                "slot_id": "P01",
+                "status": "VACANT",
+                "confidence": 0.951,
+            }
+        ],
+        "status_source": "classifier",
+    }
+
+    second = {
+        "summary": {"VACANT": 1},
+        "slots": [
+            {
+                "slot_id": "P01",
+                "status": "VACANT",
+                "confidence": 0.954,
+            }
+        ],
+        "status_source": "classifier",
+    }
+
+    assert (
+        ParkingPipelineService._signature(first)
+        == ParkingPipelineService._signature(second)
+    )       
