@@ -223,3 +223,33 @@ def test_start_does_not_create_duplicate_threads():
 
     release.set()
     original_thread.join(timeout=2)
+    
+
+def test_subscribe_returns_existing_snapshot():
+    service = ParkingPipelineService()
+
+    snapshot = {
+        "timestamp": "2026-12-30T08:00:00Z",
+        "summary": {
+            "VACANT": 1,
+            "OCCUPIED": 0,
+            "UNKNOWN": 0,
+        },
+        "slots": [
+            {
+                "slot_id": "P01",
+                "status": "VACANT",
+                "confidence": 0.95,
+            }
+        ],
+        "status_source": "classifier",
+    }
+
+    service.publish(snapshot)
+
+    subscriber, initial, state, error = service.subscribe()
+
+    assert initial == snapshot
+    assert state == "stopped"
+    assert error is None
+    assert subscriber in service._subscribers    
