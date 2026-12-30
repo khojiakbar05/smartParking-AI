@@ -2,6 +2,8 @@ import threading
 
 import time
 
+import cv2
+import cv2
 import numpy as np
 
 from api.service import ParkingPipelineService
@@ -320,4 +322,23 @@ def test_wait_for_frame_returns_none_on_timeout():
     assert frame is None
     assert sequence == 0
     assert state == "stopped"
-    assert elapsed >= 0.04    
+    assert elapsed >= 0.04 
+    
+def test_publish_frame_handles_encoding_failure(monkeypatch):
+    service = ParkingPipelineService()
+
+    def fail_encoding(*args, **kwargs):
+        raise cv2.error("Encoding failed")
+
+    monkeypatch.setattr(
+        "api.service.cv2.imencode",
+        fail_encoding,
+    )
+
+    frame = np.zeros((100, 100, 3), dtype=np.uint8)
+
+    service.publish_frame(frame)
+
+    assert service.status()["frame_ready"] is False    
+    
+       
