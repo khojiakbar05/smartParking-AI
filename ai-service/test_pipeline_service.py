@@ -355,4 +355,31 @@ def test_publish_frame_handles_unsuccessful_encoding(monkeypatch):
 
     assert service.status()["frame_ready"] is False    
     
+    
+def test_snapshot_returns_independent_copy():
+    service = ParkingPipelineService()
+
+    snapshot = {
+        "timestamp": "2026-12-30T08:00:00Z",
+        "summary": {
+            "VACANT": 1,
+            "OCCUPIED": 0,
+            "UNKNOWN": 0,
+        },
+        "slots": [
+            {
+                "slot_id": "P01",
+                "status": "VACANT",
+                "confidence": 0.95,
+            }
+        ],
+        "status_source": "classifier",
+    }
+
+    service.publish(snapshot)
+
+    result = service.snapshot()
+    result["slots"][0]["status"] = "OCCUPIED"
+
+    assert service.snapshot()["slots"][0]["status"] == "VACANT"    
        
