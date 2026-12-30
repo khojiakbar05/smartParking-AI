@@ -271,3 +271,36 @@ def test_pipeline_error_notifies_subscribers():
     assert event["success"] is False
     assert event["status"] == "error"
     assert event["error"] == "Camera connection failed"    
+    
+def test_camera_status_updates_correctly():
+    service = ParkingPipelineService()
+
+    service._set_camera_status("connected")
+
+    assert service.status()["camera_status"] == "connected"
+
+    service._set_camera_status("connected")
+
+    assert service.status()["camera_status"] == "connected"
+
+    service._set_camera_status("disconnected")
+
+    assert service.status()["camera_status"] == "disconnected"
+
+
+def test_publish_frame_updates_sequence():
+    service = ParkingPipelineService()
+
+    frame = np.zeros((100, 100, 3), dtype=np.uint8)
+
+    service.publish_frame(frame)
+
+    jpeg, sequence, state = service.wait_for_frame(
+        last_sequence=0,
+        timeout=1,
+    )
+
+    assert jpeg is not None
+    assert jpeg.startswith(b"\xff\xd8")
+    assert sequence == 1
+    assert state == "stopped"    
