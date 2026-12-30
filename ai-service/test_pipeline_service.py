@@ -341,4 +341,18 @@ def test_publish_frame_handles_encoding_failure(monkeypatch):
 
     assert service.status()["frame_ready"] is False    
     
+def test_publish_frame_handles_unsuccessful_encoding(monkeypatch):
+    service = ParkingPipelineService()
+
+    monkeypatch.setattr(
+        "api.service.cv2.imencode",
+        lambda *args, **kwargs: (False, None),
+    )
+
+    frame = np.zeros((100, 100, 3), dtype=np.uint8)
+
+    service.publish_frame(frame)
+
+    assert service.status()["frame_ready"] is False    
+    
        
