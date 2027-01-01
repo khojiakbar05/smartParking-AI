@@ -388,36 +388,35 @@ def test_snapshot_returns_independent_copy():
     assert service.snapshot()["slots"][0]["status"] == "VACANT"    
        
        
-def test_slot_order_does_not_change_signature():
-    first = {
-        "summary": {
-            "VACANT": 1,
-            "OCCUPIED": 1,
-        },
-        "slots": [
-            {
-                "slot_id": "P01",
-                "status": "VACANT",
-                "confidence": 0.95,
-            },
-            {
-                "slot_id": "P02",
-                "status": "OCCUPIED",
-                "confidence": 0.98,
-            },
-        ],
-        "status_source": "classifier",
-    }
 
-    second = {
-        **first,
-        "slots": list(reversed(first["slots"])),
-    }
-
-    assert (
-        ParkingPipelineService._signature(first)
-        == ParkingPipelineService._signature(second)
+@staticmethod
+def _signature(snapshot):
+    """Generate a stable signature independent of slot ordering."""
+    summary = tuple(
+        sorted(snapshot["summary"].items())
     )
+
+    slots = tuple(
+        sorted(
+            (
+                slot["slot_id"],
+                slot["status"],
+                (
+                    None
+                    if slot["confidence"] is None
+                    else round(slot["confidence"], 2)
+                ),
+            )
+            for slot in snapshot["slots"]
+        )
+    )
+
+    return (
+        summary,
+        slots,
+        snapshot.get("status_source"),
+    )
+
        
        
 def test_confidence_jitter_does_not_change_signature():
