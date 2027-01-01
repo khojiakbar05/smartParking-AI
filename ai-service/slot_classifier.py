@@ -194,7 +194,7 @@ class SlotStatusSmoother:
             slot_id: deque(maxlen=window_size) for slot_id in slot_ids
         }
 
-    def update(self, predictions, timestamp=None):
+    def update(self, predictions):
         timestamp = timestamp or utc_timestamp()
         output = {}
         for slot_id, history in self.history.items():
