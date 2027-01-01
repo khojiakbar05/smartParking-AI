@@ -157,7 +157,7 @@ class TorchSlotClassifier(SlotClassifier):
         return predictions
 
 
-def fuse_classifier_and_vehicle(prediction, vehicle_evidence,
+def fuse_classifier_and_vehicle(prediction, vehicle_evidence, 
                                 min_vehicle_confidence=0.60,
                                 min_overlap_ratio=0.20):
     """Use vehicle boxes only to support UNKNOWN; never overturn a confident crop."""

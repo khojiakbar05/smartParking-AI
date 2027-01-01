@@ -307,8 +307,11 @@ def test_publish_frame_updates_sequence():
     assert sequence == 1
     assert state == "stopped"    
     
+
 def test_wait_for_frame_returns_none_on_timeout():
     service = ParkingPipelineService()
+
+    service._state = "running"
 
     started_at = time.monotonic()
 
@@ -321,8 +324,9 @@ def test_wait_for_frame_returns_none_on_timeout():
 
     assert frame is None
     assert sequence == 0
-    assert state == "stopped"
-    assert elapsed >= 0.04 
+    assert state == "running"
+    assert elapsed >= 0.04
+
     
 def test_publish_frame_handles_encoding_failure(monkeypatch):
     service = ParkingPipelineService()
