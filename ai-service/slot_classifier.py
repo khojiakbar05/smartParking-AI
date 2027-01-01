@@ -178,8 +178,8 @@ def fuse_classifier_and_vehicle(prediction, vehicle_evidence,
             prediction.timestamp,
         )
     return SlotPrediction(
-        prediction.slot_id, SlotStatus.UNKNOWN,
-        prediction.confidence, prediction.timestamp,
+        prediction.slot_id, SlotStatus.UNKNOWN, 
+        prediction.confidence, prediction.timestamp, 
     )
 
 
@@ -194,7 +194,7 @@ class SlotStatusSmoother:
             slot_id: deque(maxlen=window_size) for slot_id in slot_ids
         }
 
-    def update(self, predictions):
+    def update(self, predictions, timestamp=None):
         timestamp = timestamp or utc_timestamp()
         output = {}
         for slot_id, history in self.history.items():
